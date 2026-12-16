@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+
+  --color-ground: #131316;
+  --color-panel: #1c1c21;
+  --color-field: #26262d;
+  --color-line: #37373f;
+  --color-ink: #f3f1ea;
+  --color-soft: #aeaba3;
+  --color-lamp: #ffb224;
+  --color-lamp-ink: #1b1405;
+  --color-alert: #ff8f7d;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-ground text-ink font-sans antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-balance;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-lamp);
+    outline-offset: 2px;
+  }
+}
+
+@utility field {
+  @apply w-full rounded-lg border border-line bg-field px-3 py-2.5 text-ink placeholder:text-soft disabled:opacity-60;
+}
+
+@utility button-primary {
+  @apply inline-flex items-center justify-center rounded-lg bg-lamp px-5 py-3 font-semibold text-lamp-ink transition-colors hover:bg-[#ffc55a] disabled:cursor-not-allowed disabled:bg-field disabled:text-soft;
+}
+
+@utility button-secondary {
+  @apply inline-flex items-center justify-center rounded-lg border border-line px-5 py-3 font-semibold text-ink transition-colors hover:bg-field disabled:cursor-not-allowed disabled:text-soft;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

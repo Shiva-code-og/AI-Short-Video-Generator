@@ -55,7 +55,9 @@ A project is in one of four stages: `script`, `assets`, `review` or `render`. If
 | Transitions blend in the previous scene's last frame | Each scene stays exactly as long as its audio, and voices never overlap |
 | Still images get a slow zoom | Adds movement, so the result feels like a video and not a slideshow |
 | Visuals come from Pollinations, not Pexels | Pexels has paused new API keys (checked December 2026) |
-| Gemini models are a configurable list | `gemini-2.5-flash` was retired on 1 December 2026; Google routes its requests to `gemini-3.5-flash-lite` |
+| Gemini models are a configurable list | `gemini-2.5-flash` was retired on 1 December 2026, and Google routes its requests to `gemini-3.5-flash-lite`. A different model, `gemini-3.6-flash`, is the backup when that one is busy |
+| Busy models are retried with growing waits | Free models often reply "high demand" for a few seconds |
+| Storyboards with repeated visual prompts are rejected | The same prompt gives the same picture |
 | Network calls have timeouts and retries | A failed request gives a clear error before rendering starts |
 
 ## Output
@@ -74,7 +76,13 @@ backend/
     services/          storyboard, voiceover, visuals, assets, compiler, projects
   tests/
   media/               generated files, not committed
-frontend/              React app
+frontend/
+  src/
+    App.jsx            page layout
+    useProject.js      current project, saving and progress polling
+    api.js             all requests to the backend
+    components/        form, progress, storyboard, video, gallery
+  public/              static files
 docs/
 ```
 

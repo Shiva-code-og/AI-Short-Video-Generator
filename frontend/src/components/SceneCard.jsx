@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react'
+
+/** A text box that saves when the user leaves it. */
+function EditableText({ id, label, value, rows, disabled, onSave }) {
+  const [draft, setDraft] = useState(value)
+
+  useEffect(() => setDraft(value), [value])
+
+  function save() {
+    const text = draft.trim()
+    if (!text) setDraft(value)
+    else if (text !== value) onSave(text)
+  }
+
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-soft">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={rows}
+        maxLength={1000}
+        value={draft}
+        disabled={disabled}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={save}
+        className="field resize-y"
+      />
+    </div>
+  )
+}
+
+export default function SceneCard({ scene, creating, locked, onSave }) {
+  const number = scene.scene_number
+
+  return (
+    <li
+      id={`scene-${number}`}
+      className="grid scroll-mt-6 gap-5 lg:scroll-mt-36 rounded-2xl bg-panel p-5 md:grid-cols-[2fr_3fr]"
+    >
+      <div>
+        <h3 className="mb-3 text-lg font-bold">Scene {number}</h3>
+        {scene.image_url ? (
+          <img
+            src={scene.image_url}
+            alt={scene.visual_prompt}
+            className="aspect-video w-full rounded-lg object-cover"
+          />
+        ) : (
+          <div
+            className={`grid aspect-video w-full place-items-center rounded-lg bg-field text-soft ${creating ? 'animate-pulse' : ''}`}
+          >
+            {creating ? 'Waiting for picture' : 'New picture needed'}
+          </div>
+        )}
+        {scene.audio_url ? (
+          <audio
+            controls
+            src={scene.audio_url}
+            aria-label={`Voiceover for scene ${number}`}
+            className="mt-3 h-10 w-full"
+          />
+        ) : (
+          <p className="mt-3 flex h-10 items-center text-sm text-soft">
+            {creating ? 'Waiting for voiceover' : 'New voiceover needed'}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        <EditableText
+          id={`narration-${number}`}
+          label="Narration"
+          value={scene.narration}
+          rows={3}
+          disabled={locked}
+          onSave={(narration) => onSave({ narration })}
+        />
+        <EditableText
+          id={`visual-${number}`}
+          label="Visual prompt"
+          value={scene.visual_prompt}
+          rows={4}
+          disabled={locked}
+          onSave={(visual_prompt) => onSave({ visual_prompt })}
+        />
+      </div>
+    </li>
+  )
+}

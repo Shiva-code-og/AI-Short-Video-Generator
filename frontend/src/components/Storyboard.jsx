@@ -1,0 +1,66 @@
+import SceneCard from './SceneCard.jsx'
+import Timeline from './Timeline.jsx'
+
+// Measured from real voiceovers: about 2.3 words per second.
+const WORDS_PER_SECOND = 2.3
+
+function estimateSeconds(scenes) {
+  const words = scenes.flatMap((scene) => scene.narration.trim().split(/\s+/)).length
+  return Math.round(words / WORDS_PER_SECOND)
+}
+
+export default function Storyboard({ project, onSaveScene, onUpdateAssets, onRender }) {
+  const { scenes, busy, stage } = project
+  const creating = busy && stage === 'assets'
+  const locked = busy && stage === 'render'
+  const complete = scenes.every((scene) => scene.audio_url && scene.image_url)
+
+  return (
+    <section aria-labelledby="storyboard-title" className="space-y-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="storyboard-title" className="text-2xl font-bold">
+          Storyboard
+        </h2>
+        {!project.video_url && (
+          <p className="text-soft tabular-nums">About {estimateSeconds(scenes)} seconds long</p>
+        )}
+      </div>
+
+      <Timeline scenes={scenes} />
+
+      <p className="max-w-prose text-soft">
+        {creating
+          ? 'Free pictures arrive one at a time and can take a minute or more each. You can edit the scenes while you wait.'
+          : 'Edit any text below. It saves when you click away, and only the parts you changed are made again.'}
+      </p>
+
+      <ul className="space-y-4">
+        {scenes.map((scene) => (
+          <SceneCard
+            key={scene.scene_number}
+            scene={scene}
+            creating={creating}
+            locked={locked}
+            onSave={(changes) => onSaveScene(scene.scene_number, changes)}
+          />
+        ))}
+      </ul>
+
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={onRender}
+          disabled={busy || Boolean(project.video_url)}
+          className="button-primary"
+        >
+          {project.video_url ? 'Video is up to date' : 'Render video'}
+        </button>
+        {!complete && !busy && (
+          <button type="button" onClick={onUpdateAssets} className="button-secondary">
+            Preview changes first
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
