@@ -1,0 +1,78 @@
+# Architecture
+
+The app turns a topic into a narrated MP4. The user reviews and edits the storyboard before the video is rendered.
+
+## Overview
+
+```mermaid
+flowchart LR
+    UI["React + Vite + Tailwind"] -->|REST, polling| API["FastAPI"]
+    API --> S["Storyboard service"] --> G["Gemini API"]
+    API --> V["Voiceover service"] --> E["edge-tts"]
+    API --> I["Visuals service"] --> P["Pollinations.ai"]
+    API --> C["Video compiler"] --> M["MoviePy + FFmpeg"]
+    V & I --> D[("media folder")]
+    D --> C --> D
+```
+
+The browser only talks to FastAPI. The Gemini key stays in `backend/.env`.
+
+## User flow
+
+1. **Generating Script:** Gemini returns a JSON list of scenes, each with `scene_number`, `narration` and `visual_prompt`.
+2. **Generating Visuals & Voiceover:** each scene gets an image and an MP3.
+3. **Review:** the user sees every scene and can edit its narration or visual prompt.
+4. **Rendering MP4:** assets for edited scenes are regenerated, then the video is compiled.
+5. **Result:** the MP4 plays in the browser and can be downloaded.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | Check that the key and FFmpeg are set up |
+| GET | `/api/voices` | List narrator voices |
+| POST | `/api/projects` | Start a project from topic, scene count and voice |
+| GET | `/api/projects/{id}` | Get progress, scenes and errors |
+| PATCH | `/api/projects/{id}/scenes/{n}` | Edit a scene |
+| POST | `/api/projects/{id}/render` | Render the MP4 |
+| GET | `/api/projects/{id}/video` | Play or download the MP4 |
+| GET | `/api/gallery` | List the sample videos |
+
+## Design decisions
+
+| Decision | Reason |
+|---|---|
+| Work runs in background jobs and the UI polls for progress | Generation takes longer than a normal web request should |
+| Narration has a word budget based on scene count | Keeps videos within 15–30 seconds |
+| Only edited scenes are regenerated | Faster, and uses less of the free API limits |
+| Transitions blend in the previous scene's last frame | Each scene stays exactly as long as its audio, and voices never overlap |
+| Gemini models are a configurable list | `gemini-2.5-flash` was retired on 1 December 2026; Google routes its requests to `gemini-3.5-flash-lite` |
+| Network calls have timeouts and retries | A failed request gives a clear error before rendering starts |
+
+## Output
+
+1280×720, 24 FPS, H.264 video, AAC audio.
+
+## Folder structure
+
+```
+backend/
+  app/
+    main.py            API entry point
+    config.py          settings from .env
+    services/          storyboard, voiceover, visuals, compiler
+  tests/
+  media/               generated files, not committed
+frontend/              React app
+docs/
+```
+
+## Build phases
+
+1. Foundation: structure, settings, health check
+2. Storyboard generator (Gemini)
+3. Voiceover and visuals (edge-tts, Pollinations)
+4. Video compiler (MoviePy, FFmpeg)
+5. API and background jobs
+6. React studio interface
+7. End-to-end testing, sample gallery, README and demo
