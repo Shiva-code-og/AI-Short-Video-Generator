@@ -1,2 +1,21 @@
 // Original videos made with this app. The files are in public/gallery.
-export const samples = []
+export const samples = [
+  {
+    title: 'Why is the Sun hot?',
+    description: 'How gravity and nuclear fusion heat the Sun, with no fire at all.',
+    video: '/gallery/why-is-the-sun-hot.mp4',
+    poster: '/gallery/why-is-the-sun-hot.jpg',
+  },
+  {
+    title: 'Messi or Ronaldo?',
+    description: 'One strength for each player, and a question only fans can answer.',
+    video: '/gallery/messi-or-ronaldo.mp4',
+    poster: '/gallery/messi-or-ronaldo.jpg',
+  },
+  {
+    title: 'India wins the World Cup',
+    description: "The night India won the men's T20 World Cup for the second time in a row.",
+    video: '/gallery/india-wins-the-world-cup.mp4',
+    poster: '/gallery/india-wins-the-world-cup.jpg',
+  },
+]
