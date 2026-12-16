@@ -46,17 +46,26 @@ function EmptyStage() {
 export default function App() {
   const [voices, setVoices] = useState([])
   const [startupError, setStartupError] = useState(null)
+  const [waking, setWaking] = useState(false)
   const status = useRef(null)
   const { project, requestError, create, saveScene, updateAssets, render } = useProject()
 
   useEffect(() => {
-    Promise.all([getVoices(), getHealth()]).then(
-      ([voiceList, health]) => {
-        setVoices(voiceList)
-        setStartupError(setupProblem(health))
-      },
-      (error) => setStartupError(error.message),
-    )
+    // A free server sleeps when nobody uses it, so explain a slow first reply.
+    const timer = setTimeout(() => setWaking(true), 3000)
+    Promise.all([getVoices(), getHealth()])
+      .then(
+        ([voiceList, health]) => {
+          setVoices(voiceList)
+          setStartupError(setupProblem(health))
+        },
+        (error) => setStartupError(error.message),
+      )
+      .finally(() => {
+        clearTimeout(timer)
+        setWaking(false)
+      })
+    return () => clearTimeout(timer)
   }, [])
 
   // The buttons are below the storyboard, so bring the progress back into view.
@@ -92,6 +101,11 @@ export default function App() {
           </div>
 
           <div className="min-w-0 space-y-6">
+            {waking && (
+              <p role="status" className="rounded-2xl bg-panel p-5">
+                Starting the server. This can take about a minute.
+              </p>
+            )}
             {startupError && <Notice message={startupError} />}
             {requestError && requestError !== startupError && <Notice message={requestError} />}
 
