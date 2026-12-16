@@ -24,7 +24,7 @@ def made(monkeypatch, tmp_path):
         made.append(narration)
         destination.write_bytes(b"audio")
 
-    async def image(prompt, destination):
+    async def image(prompt, seed, destination):
         made.append(prompt)
         destination.write_bytes(b"image")
 
@@ -56,11 +56,11 @@ def test_edits_made_while_running_are_included(made, monkeypatch):
     scenes = list(SCENES)
     working_image = assets.create_image
 
-    async def user_edits_meanwhile(prompt, destination):
+    async def user_edits_meanwhile(prompt, seed, destination):
         if prompt == "Picture 1":
             scenes[0] = scenes[0].model_copy(update={"narration": "Late line"})
             scenes[2] = scenes[2].model_copy(update={"visual_prompt": "Late picture"})
-        await working_image(prompt, destination)
+        await working_image(prompt, seed, destination)
 
     monkeypatch.setattr(assets, "create_image", user_edits_meanwhile)
     result = asyncio.run(generate_assets("project", scenes, VOICE))
@@ -72,10 +72,10 @@ def test_edits_made_while_running_are_included(made, monkeypatch):
 def test_trying_again_continues_after_a_failure(made, monkeypatch):
     working_image = assets.create_image
 
-    async def fails_on_second(prompt, destination):
+    async def fails_on_second(prompt, seed, destination):
         if prompt == "Picture 2":
             raise VisualError("busy")
-        await working_image(prompt, destination)
+        await working_image(prompt, seed, destination)
 
     monkeypatch.setattr(assets, "create_image", fails_on_second)
     with pytest.raises(AssetError, match="Scene 2: busy"):

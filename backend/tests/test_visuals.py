@@ -11,7 +11,7 @@ from app.services.visuals import VisualError
 
 
 def create_image(prompt, destination):
-    asyncio.run(visuals.create_image(prompt, destination))
+    asyncio.run(visuals.create_image(prompt, 1, destination))
 
 
 def jpeg_bytes():

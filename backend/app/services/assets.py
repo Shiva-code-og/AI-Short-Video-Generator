@@ -73,7 +73,7 @@ async def generate_assets(
             path = plan_assets(project_id, scene, voice_id).image
             if not path.exists():
                 try:
-                    await create_image(scene.visual_prompt, path)
+                    await create_image(scene.visual_prompt, scene.scene_number, path)
                 except VisualError as error:
                     raise AssetError(f"Scene {scene.scene_number}: {error}") from error
 

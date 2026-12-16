@@ -14,10 +14,12 @@ from app.services.storyboard import StoryboardError, build_prompt, generate_stor
 REQUEST = StoryboardRequest(topic="Why cats purr", scene_count=3)
 
 
-def reply(count=3, narration="Cats purr for many reasons.", first_number=1):
+def reply(
+    count=3, narration="Cats purr for many reasons.", first_number=1, visual="A cat, view {}"
+):
     return json.dumps(
         [
-            {"scene_number": first_number + i, "narration": narration, "visual_prompt": "A cat"}
+            {"scene_number": first_number + i, "narration": narration, "visual_prompt": visual.format(i)}
             for i in range(count)
         ]
     )
@@ -62,23 +64,34 @@ def test_scene_numbers_are_made_sequential():
 
 
 @pytest.mark.parametrize(
-    "bad_outcome",
+    "failure",
+    [api_error(503), api_error(429), api_error(404), httpx2.ConnectTimeout("timed out")],
+)
+def test_backup_model_is_used_when_the_first_is_unavailable(failure):
+    client = FakeClient(failure, reply())
+    assert len(generate_storyboard(REQUEST, client)) == 3
+    assert client.models_asked == ["first", "backup"]
+
+
+@pytest.mark.parametrize(
+    "bad_reply",
     [
-        api_error(503),
-        api_error(429),
-        api_error(404),
-        httpx2.ConnectTimeout("timed out"),
         "not json",
         None,
         reply(count=2),
         reply(narration="   "),
         reply(narration="word " * 40),
+        reply(visual="The same cat"),
     ],
 )
-def test_backup_model_is_used_when_the_first_fails(bad_outcome):
-    client = FakeClient(bad_outcome, reply())
+def test_unusable_reply_gets_a_second_try_before_the_backup(bad_reply):
+    client = FakeClient(bad_reply, reply())
     assert len(generate_storyboard(REQUEST, client)) == 3
-    assert client.models_asked == ["first", "backup"]
+    assert client.models_asked == ["first", "first"]
+
+    client = FakeClient(bad_reply, bad_reply, reply())
+    assert len(generate_storyboard(REQUEST, client)) == 3
+    assert client.models_asked == ["first", "first", "backup"]
 
 
 @pytest.mark.parametrize("code", [400, 401, 403])
@@ -96,7 +109,7 @@ def test_all_models_busy_gives_a_clear_error():
 
 def test_unusable_replies_suggest_rewording():
     with pytest.raises(StoryboardError, match="rewording"):
-        generate_storyboard(REQUEST, FakeClient("not json", "not json"))
+        generate_storyboard(REQUEST, FakeClient(*["not json"] * 4))
 
 
 def test_missing_key_gives_a_clear_error(monkeypatch):

@@ -17,7 +17,13 @@ TARGET_TOTAL_WORDS = 55
 MAX_TOTAL_WORDS = 64  # about 29 seconds at the slowest pace measured
 
 REQUEST_TIMEOUT_MS = 45_000
-ATTEMPTS_PER_MODEL = 2
+REPLIES_PER_MODEL = 2
+
+# When a model is busy, try it again after about 2, 4 and 8 seconds. A 504 is left out
+# because it already means a long wait.
+BUSY_RETRY = types.HttpRetryOptions(
+    attempts=4, initial_delay=2, exp_base=2, max_delay=10, http_status_codes=[429, 500, 502, 503]
+)
 KEY_ERROR_CODES = {400, 401, 403}
 
 SCENE_LIST = TypeAdapter(list[Scene])
@@ -39,8 +45,12 @@ narration:
 visual_prompt:
 - One image description of 20 to 35 words: main subject, setting, lighting and art style.
 - Start with the main subject and what it is doing, and make it large in the frame.
-- Use the same art style in every scene, and repeat the full description of any recurring character,
+- Show a different moment in every scene. Change the action, the place or the distance, so the
+  images are easy to tell apart.
+- Use the same art style in every scene. If a character returns, describe their looks again,
   because each image is generated separately.
+- Choose a clear illustrated or painted style with the whole subject in sharp view. Avoid macro
+  photography, soft focus and silhouettes.
 - Do not ask for text, captions, logos or watermarks in the image.
 """
 
@@ -64,6 +74,9 @@ def parse_scenes(text: str | None, scene_count: int) -> list[Scene]:
     if len(scenes) != scene_count:
         raise ValueError(f"expected {scene_count} scenes, got {len(scenes)}")
 
+    if len({scene.visual_prompt.casefold() for scene in scenes}) < len(scenes):
+        raise ValueError("two scenes have the same visual prompt")
+
     total_words = sum(len(scene.narration.split()) for scene in scenes)
     if total_words > MAX_TOTAL_WORDS:
         raise ValueError(f"narration is too long: {total_words} words")
@@ -82,7 +95,7 @@ def create_client() -> genai.Client:
         api_key=settings.gemini_api_key,
         http_options=types.HttpOptions(
             timeout=REQUEST_TIMEOUT_MS,
-            retry_options=types.HttpRetryOptions(attempts=ATTEMPTS_PER_MODEL),
+            retry_options=BUSY_RETRY,
         ),
     )
 
@@ -100,22 +113,26 @@ def generate_storyboard(
 
     got_unusable_reply = False
     for model in settings.gemini_models:
-        try:
-            response = client.models.generate_content(
-                model=model, contents=build_prompt(request), config=config
-            )
-            return parse_scenes(response.text, request.scene_count)
-        except errors.APIError as error:
-            if error.code in KEY_ERROR_CODES:
-                raise StoryboardError(
-                    "Gemini rejected the request. Check GEMINI_API_KEY in backend/.env."
-                ) from error
-            logger.warning("%s failed with status %s", model, error.code)
-        except httpx2.TransportError as error:
-            logger.warning("%s could not be reached: %s", model, type(error).__name__)
-        except (ValidationError, ValueError) as error:
-            got_unusable_reply = True
-            logger.warning("%s returned an unusable storyboard: %s", model, error)
+        for _ in range(REPLIES_PER_MODEL):
+            try:
+                response = client.models.generate_content(
+                    model=model, contents=build_prompt(request), config=config
+                )
+                return parse_scenes(response.text, request.scene_count)
+            except errors.APIError as error:
+                if error.code in KEY_ERROR_CODES:
+                    raise StoryboardError(
+                        "Gemini rejected the request. Check GEMINI_API_KEY in backend/.env."
+                    ) from error
+                # The library has already retried, so move on to the next model.
+                logger.warning("%s failed with status %s", model, error.code)
+                break
+            except httpx2.TransportError as error:
+                logger.warning("%s could not be reached: %s", model, type(error).__name__)
+                break
+            except (ValidationError, ValueError) as error:
+                got_unusable_reply = True
+                logger.warning("%s returned an unusable storyboard: %s", model, error)
 
     if got_unusable_reply:
         raise StoryboardError("Gemini could not write this storyboard. Try rewording the topic.")
