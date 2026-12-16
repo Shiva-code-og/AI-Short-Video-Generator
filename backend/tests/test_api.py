@@ -1,0 +1,174 @@
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models import Scene
+from app.services import assets, projects
+from app.services.compiler import VideoError
+from app.services.storyboard import StoryboardError
+from app.services.visuals import VisualError
+from app.services.voiceover import VOICES
+
+NEW_PROJECT = {"topic": "Why cats purr?", "scene_count": 3, "voice_id": VOICES[0].id}
+
+
+def storyboard(request):
+    return [
+        Scene(scene_number=n, narration=f"Line {n}", visual_prompt=f"Picture {n}")
+        for n in range(1, request.scene_count + 1)
+    ]
+
+
+async def save_text(text, *args):
+    args[-1].write_bytes(text.encode())
+
+
+def save_video(scenes, destination, on_progress):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    on_progress(100)
+    destination.write_bytes(b"video")
+
+
+@pytest.fixture
+def client(monkeypatch):
+    """The real API with every outside service replaced by a fast fake."""
+    monkeypatch.setattr(projects, "generate_storyboard", storyboard)
+    monkeypatch.setattr(assets, "create_voiceover", save_text)
+    monkeypatch.setattr(assets, "create_image", save_text)
+    monkeypatch.setattr(projects, "compile_video", save_video)
+    with TestClient(app) as client:
+        yield client
+
+
+def wait_until_idle(client, project_id):
+    for _ in range(200):
+        project = client.get(f"/api/projects/{project_id}").json()
+        if not project["busy"]:
+            return project
+        time.sleep(0.02)
+    raise AssertionError("the project never finished")
+
+
+def create(client):
+    response = client.post("/api/projects", json=NEW_PROJECT)
+    assert response.status_code == 202
+    assert response.json()["busy"] is True
+    return wait_until_idle(client, response.json()["id"])
+
+
+def test_full_flow_from_topic_to_download(client):
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    assert project["stage"] == "review"
+    assert project["error"] is None
+    assert project["video_url"] is None
+    assert [s["scene_number"] for s in project["scenes"]] == [1, 2, 3]
+    assert client.get(project["scenes"][0]["image_url"]).content == b"Picture 1"
+
+    assert client.post(f"{url}/render").status_code == 202
+    project = wait_until_idle(client, project["id"])
+    assert client.get(project["video_url"]).content == b"video"
+
+    download = client.get(f"{url}/video")
+    assert download.headers["content-type"] == "video/mp4"
+    assert 'filename="why-cats-purr.mp4"' in download.headers["content-disposition"]
+
+
+def test_an_edit_clears_only_what_it_changed(client):
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    client.post(f"{url}/render")
+    wait_until_idle(client, project["id"])
+
+    edited = client.patch(f"{url}/scenes/2", json={"narration": "New line"}).json()
+    assert edited["scenes"][1]["narration"] == "New line"
+    assert edited["scenes"][1]["audio_url"] is None
+    assert edited["scenes"][1]["image_url"] is not None
+    assert edited["scenes"][0]["audio_url"] is not None
+    assert edited["video_url"] is None
+
+    client.post(f"{url}/assets")
+    project = wait_until_idle(client, project["id"])
+    assert project["scenes"][1]["audio_url"] is not None
+
+
+def test_script_failure_is_reported(client, monkeypatch):
+    def fails(request):
+        raise StoryboardError("Gemini is busy.")
+
+    monkeypatch.setattr(projects, "generate_storyboard", fails)
+    project = create(client)
+    assert (project["stage"], project["error"]) == ("script", "Gemini is busy.")
+    assert client.post(f"/api/projects/{project['id']}/render").status_code == 409
+
+
+def test_asset_failure_can_be_retried(client, monkeypatch):
+    async def fails(*args):
+        raise VisualError("too busy")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(assets, "create_image", fails)
+        project = create(client)
+    assert (project["stage"], project["error"]) == ("assets", "Scene 1: too busy")
+
+    client.post(f"/api/projects/{project['id']}/assets")
+    project = wait_until_idle(client, project["id"])
+    assert (project["stage"], project["error"]) == ("review", None)
+
+
+@pytest.mark.parametrize(
+    "error,message",
+    [(VideoError("Render failed."), "Render failed."), (RuntimeError("secret"), "Something went")],
+)
+def test_render_failure_hides_internal_details(client, monkeypatch, error, message):
+    def fails(*args):
+        raise error
+
+    monkeypatch.setattr(projects, "compile_video", fails)
+    project = create(client)
+    client.post(f"/api/projects/{project['id']}/render")
+    project = wait_until_idle(client, project["id"])
+    assert project["stage"] == "render"
+    assert project["error"].startswith(message)
+    assert "secret" not in project["error"]
+
+
+def test_no_edits_or_second_render_while_rendering(client, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+
+    def slow(*args):
+        started.set()
+        release.wait(5)
+        save_video(*args)
+
+    monkeypatch.setattr(projects, "compile_video", slow)
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    client.post(f"{url}/render")
+    assert started.wait(5)
+    try:
+        assert client.post(f"{url}/render").status_code == 409
+        assert client.patch(f"{url}/scenes/1", json={"narration": "x"}).status_code == 409
+    finally:
+        release.set()
+    assert wait_until_idle(client, project["id"])["video_url"]
+
+
+@pytest.mark.parametrize(
+    "change", [{"topic": " "}, {"scene_count": 6}, {"voice_id": "made-up-voice"}]
+)
+def test_bad_requests_are_rejected(client, change):
+    assert client.post("/api/projects", json=NEW_PROJECT | change).status_code == 422
+
+
+def test_unknown_project_and_scene_are_not_found(client):
+    assert client.get("/api/projects/nope").status_code == 404
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    assert client.patch(f"{url}/scenes/4", json={"narration": "x"}).status_code == 404
+    assert client.patch(f"{url}/scenes/0", json={"narration": "x"}).status_code == 404
+    assert client.patch(f"{url}/scenes/1", json={"narration": " "}).status_code == 422
+    assert client.get(f"{url}/video").status_code == 404

@@ -1,0 +1,130 @@
+"""Runs the pipeline for each project in the background and tracks its progress.
+
+Projects are kept in memory, so they are forgotten when the server restarts.
+"""
+
+import asyncio
+import logging
+import uuid
+from collections.abc import Coroutine
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from app.config import settings
+from app.models import Scene, SceneEdit, Stage, StoryboardRequest
+from app.services.assets import AssetError, SceneAssets, generate_assets, plan_assets, short_hash
+from app.services.compiler import VideoError, compile_video
+from app.services.storyboard import StoryboardError, generate_storyboard
+
+logger = logging.getLogger(__name__)
+
+
+class ProjectBusyError(Exception):
+    """The project cannot do this right now. The message is safe to show to the user."""
+
+
+@dataclass
+class Project:
+    request: StoryboardRequest
+    voice_id: str
+    id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    stage: Stage = Stage.SCRIPT
+    error: str | None = None
+    render_percent: int = 0
+    scenes: list[Scene] = field(default_factory=list)
+    task: asyncio.Task | None = None
+
+    @property
+    def busy(self) -> bool:
+        return self.task is not None and not self.task.done()
+
+    def assets(self) -> list[SceneAssets]:
+        return [plan_assets(self.id, scene, self.voice_id) for scene in self.scenes]
+
+    def video_path(self) -> Path:
+        """Named after the files it is made from, so an edited project needs a new video."""
+        names = [name for files in self.assets() for name in (files.audio.name, files.image.name)]
+        return settings.output_dir / self.id / f"video_{short_hash(*names)}.mp4"
+
+
+_projects: dict[str, Project] = {}
+
+
+def find_project(project_id: str) -> Project | None:
+    return _projects.get(project_id)
+
+
+def start_project(request: StoryboardRequest, voice_id: str) -> Project:
+    project = Project(request=request, voice_id=voice_id)
+    _projects[project.id] = project
+    _start(project, _write_script_and_assets(project))
+    return project
+
+
+def start_assets(project: Project) -> None:
+    """Create files for edited scenes, or continue after an error."""
+    _check_can_start(project)
+    _start(project, _create_assets(project))
+
+
+def start_render(project: Project) -> None:
+    _check_can_start(project)
+    _start(project, _create_assets_and_render(project))
+
+
+def edit_scene(project: Project, scene_number: int, edit: SceneEdit) -> None:
+    if project.busy and project.stage is Stage.RENDER:
+        raise ProjectBusyError("The video is rendering. Wait for it to finish before editing.")
+    index = scene_number - 1
+    project.scenes[index] = project.scenes[index].model_copy(
+        update=edit.model_dump(exclude_none=True)
+    )
+
+
+def _check_can_start(project: Project) -> None:
+    if project.busy:
+        raise ProjectBusyError("This project is still working. Wait for it to finish.")
+    if not project.scenes:
+        raise ProjectBusyError("This project has no storyboard. Start a new one.")
+
+
+def _start(project: Project, steps: Coroutine) -> None:
+    project.error = None
+    project.task = asyncio.create_task(_run(project, steps))
+
+
+async def _run(project: Project, steps: Coroutine) -> None:
+    """Run the steps. On failure, the stage stays where it was so the user sees what failed."""
+    try:
+        await steps
+    except (StoryboardError, AssetError, VideoError) as error:
+        project.error = str(error)
+    except Exception:
+        logger.exception("Project %s failed unexpectedly", project.id)
+        project.error = "Something went wrong. Please try again."
+
+
+async def _write_script_and_assets(project: Project) -> None:
+    project.stage = Stage.SCRIPT
+    project.scenes = await asyncio.to_thread(generate_storyboard, project.request)
+    await _create_assets(project)
+
+
+async def _create_assets(project: Project) -> None:
+    project.stage = Stage.ASSETS
+    await generate_assets(project.id, project.scenes, project.voice_id)
+    project.stage = Stage.REVIEW
+
+
+async def _create_assets_and_render(project: Project) -> None:
+    await _create_assets(project)
+    project.stage = Stage.RENDER
+    project.render_percent = 0
+
+    def report(percent: int) -> None:
+        project.render_percent = percent
+
+    video = project.video_path()
+    if not video.exists():
+        await asyncio.to_thread(compile_video, project.assets(), video, report)
+    project.stage = Stage.REVIEW
