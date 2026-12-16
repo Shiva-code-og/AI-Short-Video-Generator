@@ -4,9 +4,9 @@ Without a key, Pollinations allows one image every 45 seconds per network. Reque
 made one at a time, and when told to wait we wait exactly as long as the service asks.
 """
 
+import asyncio
 import io
 import logging
-import threading
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -22,23 +22,23 @@ REQUEST_TIMEOUT_SECONDS = 60
 MAX_SECONDS_PER_IMAGE = 240
 DEFAULT_WAIT_SECONDS = 15
 
-_one_request_at_a_time = threading.Lock()
+_one_request_at_a_time = asyncio.Lock()
 
 
 class VisualError(Exception):
     """An image could not be made. The message is safe to show to the user."""
 
 
-def create_image(visual_prompt: str, destination: Path) -> None:
-    with _one_request_at_a_time:
+async def create_image(visual_prompt: str, destination: Path) -> None:
+    async with _one_request_at_a_time:
         deadline = time.monotonic() + MAX_SECONDS_PER_IMAGE
         while True:
-            content, wait_seconds = _request_image(visual_prompt)
+            content, wait_seconds = await asyncio.to_thread(_request_image, visual_prompt)
             if content and _save_image(content, destination):
                 return
             if time.monotonic() + wait_seconds > deadline:
                 raise VisualError("The image service is too busy right now. Please try again.")
-            time.sleep(wait_seconds)
+            await asyncio.sleep(wait_seconds)
 
 
 def _request_image(visual_prompt: str) -> tuple[bytes | None, int]:

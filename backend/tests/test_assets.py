@@ -24,7 +24,7 @@ def made(monkeypatch, tmp_path):
         made.append(narration)
         destination.write_bytes(b"audio")
 
-    def image(prompt, destination):
+    async def image(prompt, destination):
         made.append(prompt)
         destination.write_bytes(b"image")
 
@@ -34,33 +34,48 @@ def made(monkeypatch, tmp_path):
     return made
 
 
-def run(scenes=SCENES, **kwargs):
-    return asyncio.run(generate_assets("project", scenes, VOICE, **kwargs))
+def run(scenes=SCENES):
+    return asyncio.run(generate_assets("project", list(scenes), VOICE))
 
 
 def test_every_scene_gets_audio_and_an_image(made):
-    ready = []
-    result = run(on_ready=ready.append)
+    result = run()
     assert [r.scene_number for r in result] == [1, 2, 3]
-    assert all(r.audio.exists() and r.image.exists() for r in result)
-    assert len(ready) == 6
+    assert all(r.complete for r in result)
+    assert len(made) == 6
 
 
 def test_only_the_edited_part_is_made_again(made):
     run()
     made.clear()
-    edited = [SCENES[0], SCENES[1].model_copy(update={"narration": "New line"}), SCENES[2]]
-    run(edited)
+    run([SCENES[0], SCENES[1].model_copy(update={"narration": "New line"}), SCENES[2]])
     assert made == ["New line"]
+
+
+def test_edits_made_while_running_are_included(made, monkeypatch):
+    scenes = list(SCENES)
+    working_image = assets.create_image
+
+    async def user_edits_meanwhile(prompt, destination):
+        if prompt == "Picture 1":
+            scenes[0] = scenes[0].model_copy(update={"narration": "Late line"})
+            scenes[2] = scenes[2].model_copy(update={"visual_prompt": "Late picture"})
+        await working_image(prompt, destination)
+
+    monkeypatch.setattr(assets, "create_image", user_edits_meanwhile)
+    result = asyncio.run(generate_assets("project", scenes, VOICE))
+    assert all(r.complete for r in result)
+    assert "Late line" in made and "Late picture" in made
+    assert "Picture 3" not in made
 
 
 def test_trying_again_continues_after_a_failure(made, monkeypatch):
     working_image = assets.create_image
 
-    def fails_on_second(prompt, destination):
+    async def fails_on_second(prompt, destination):
         if prompt == "Picture 2":
             raise VisualError("busy")
-        working_image(prompt, destination)
+        await working_image(prompt, destination)
 
     monkeypatch.setattr(assets, "create_image", fails_on_second)
     with pytest.raises(AssetError, match="Scene 2: busy"):

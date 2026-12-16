@@ -1,3 +1,4 @@
+import asyncio
 import io
 from types import SimpleNamespace
 
@@ -6,7 +7,11 @@ import requests
 from PIL import Image
 
 from app.services import visuals
-from app.services.visuals import VisualError, create_image
+from app.services.visuals import VisualError
+
+
+def create_image(prompt, destination):
+    asyncio.run(visuals.create_image(prompt, destination))
 
 
 def jpeg_bytes():
@@ -34,13 +39,13 @@ def service(monkeypatch):
             raise outcome
         return outcome
 
-    def sleep(seconds):
+    async def sleep(seconds):
         state.waits.append(seconds)
         state.now += seconds
 
     monkeypatch.setattr(visuals.requests, "get", get)
-    monkeypatch.setattr(visuals.time, "sleep", sleep)
-    monkeypatch.setattr(visuals.time, "monotonic", lambda: state.now)
+    monkeypatch.setattr(visuals.asyncio, "sleep", sleep)
+    monkeypatch.setattr(visuals, "time", SimpleNamespace(monotonic=lambda: state.now))
     return state
 
 
