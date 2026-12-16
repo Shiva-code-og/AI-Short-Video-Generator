@@ -4,6 +4,7 @@ uvicorn[standard]==0.58.0
 
 # AI pipeline
 google-genai==3.10.0
+httpx2==2.18.1  # used by google-genai; needed to catch its network errors
 requests==2.34.2
 edge-tts==7.4.2
 
