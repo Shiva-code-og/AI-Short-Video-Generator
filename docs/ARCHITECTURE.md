@@ -44,7 +44,9 @@ The browser only talks to FastAPI. The Gemini key stays in `backend/.env`.
 |---|---|
 | Work runs in background jobs and the UI polls for progress | Generation takes longer than a normal web request should |
 | Narration has a word budget based on scene count | Keeps videos within 15–30 seconds |
-| Only edited scenes are regenerated | Faster, and uses less of the free API limits |
+| File names include a hash of the text they were made from | Only edited parts are regenerated, and a failed run continues where it stopped |
+| Images are requested one at a time, waiting as long as the service asks | Pollinations allows one free image every 45 seconds per network |
+| Voiceovers are made in parallel | edge-tts has no such limit, so all scenes finish in seconds |
 | Transitions blend in the previous scene's last frame | Each scene stays exactly as long as its audio, and voices never overlap |
 | Gemini models are a configurable list | `gemini-2.5-flash` was retired on 1 December 2026; Google routes its requests to `gemini-3.5-flash-lite` |
 | Network calls have timeouts and retries | A failed request gives a clear error before rendering starts |
