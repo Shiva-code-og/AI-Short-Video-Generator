@@ -40,7 +40,8 @@ Story:
 narration:
 - Natural spoken English that sounds good read aloud.
 - Only the words to be spoken: no scene labels, stage directions, emojis or markdown.
-- Keep facts accurate.
+- Be specific. Say the names of the people, teams and places the topic is about.
+- Keep facts accurate, and do not invent details.
 
 visual_prompt:
 - One image description of 20 to 35 words: main subject, setting, lighting and art style.
@@ -51,6 +52,8 @@ visual_prompt:
   because each image is generated separately.
 - Choose a clear illustrated or painted style with the whole subject in sharp view. Avoid macro
   photography, soft focus and silhouettes.
+- Never name or depict a real person, even when the narration is about them. Show places, objects,
+  crowds or unnamed people seen from behind.
 - Do not ask for text, captions, logos or watermarks in the image.
 """
 
