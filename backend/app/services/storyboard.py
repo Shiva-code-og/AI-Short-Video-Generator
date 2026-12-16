@@ -37,7 +37,8 @@ narration:
 - Keep facts accurate.
 
 visual_prompt:
-- One detailed image description: subject, setting, lighting, camera angle and art style.
+- One image description of 20 to 35 words: main subject, setting, lighting and art style.
+- Start with the main subject and what it is doing, and make it large in the frame.
 - Use the same art style in every scene, and repeat the full description of any recurring character,
   because each image is generated separately.
 - Do not ask for text, captions, logos or watermarks in the image.
