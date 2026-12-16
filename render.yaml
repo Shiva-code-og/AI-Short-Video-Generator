@@ -1,0 +1,13 @@
+# Render Blueprint for the backend. See "Deploy" in README.md.
+services:
+  - type: web
+    name: ai-short-video-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    healthCheckPath: /api/health
+    envVars:
+      # Render asks for this value during setup. It is never stored in the repository.
+      - key: GEMINI_API_KEY
+        sync: false

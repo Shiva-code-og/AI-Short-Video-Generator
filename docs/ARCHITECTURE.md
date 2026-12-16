@@ -58,6 +58,8 @@ A project is in one of four stages: `script`, `assets`, `review` or `render`. If
 | Gemini models are a configurable list | `gemini-2.5-flash` was retired on 1 December 2026, and Google routes its requests to `gemini-3.5-flash-lite`. A different model, `gemini-3.6-flash`, is the backup when that one is busy |
 | Busy models are retried with growing waits | Free models often reply "high demand" for a few seconds |
 | Storyboards with repeated visual prompts are rejected | The same prompt gives the same picture |
+| The video encoder uses two threads and a fast preset | Keeps memory near 270 MB, so a video can render on a free 512 MB server |
+| In production, Vercel passes `/api` and `/media` to Render | The browser uses one address, so no cross-origin setup is needed |
 | Network calls have timeouts and retries | A failed request gives a clear error before rendering starts |
 
 ## Output

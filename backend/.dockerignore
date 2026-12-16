@@ -1,0 +1,5 @@
+# Only the app itself goes into the image. This keeps .env and generated media out.
+*
+!requirements.txt
+!app
+**/__pycache__

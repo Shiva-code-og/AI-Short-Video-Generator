@@ -18,6 +18,11 @@ FPS = 24
 TRANSITION_SECONDS = 0.5
 ZOOM = 0.08  # how much closer the camera gets during a scene
 
+# By default the encoder uses a thread per CPU core, and each one holds several frames in
+# memory. These settings let a video render on a small server with 512 MB.
+ENCODER_PRESET = "veryfast"
+ENCODER_THREADS = 2
+
 
 class VideoError(Exception):
     """The video could not be rendered. The message is safe to show to the user."""
@@ -62,6 +67,8 @@ def compile_video(
             fps=FPS,
             codec="libx264",
             audio_codec="aac",
+            preset=ENCODER_PRESET,
+            threads=ENCODER_THREADS,
             temp_audiofile=str(partial_audio),
             # yuv420p plays in every browser; faststart lets playback begin before the
             # whole file has downloaded.
