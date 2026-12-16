@@ -5,7 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
 Topic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
-SceneText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+SceneText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
 class StoryboardRequest(BaseModel):
@@ -17,3 +17,8 @@ class Scene(BaseModel):
     scene_number: int
     narration: SceneText
     visual_prompt: SceneText
+
+
+class Voice(BaseModel):
+    id: str
+    label: str
