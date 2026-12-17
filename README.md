@@ -2,6 +2,8 @@
 
 Turn a topic into a short narrated MP4. Enter an idea, review and edit the storyboard, then render and download the video.
 
+**[Open the live app](https://ai-short-video-generator-ashy.vercel.app/)**. It runs on free servers, so the first visit can take a minute to start and a new video takes several minutes. The Sample Gallery plays straight away.
+
 ![The studio with a finished video](docs/screenshot.png)
 
 ## Features
