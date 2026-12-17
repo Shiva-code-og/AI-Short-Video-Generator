@@ -50,7 +50,7 @@ flowchart LR
 - **Captions that follow the voice:** each phrase appears when the narrator starts saying it.
 - **Six narrator voices:** four American and two Indian.
 - **Live progress:** see which step is running. If something fails, you get a clear message and a **Try again** button.
-- **Right length:** scripts are checked so videos stay between 15 and 30 seconds.
+- **Right length:** generated scripts are checked to fit 15 to 30 seconds. If you edit the text, the app shows the new estimated length.
 - **Standard output:** 1280×720, 24 FPS, H.264 video and AAC audio.
 - **Safe API key:** the key stays on the backend and never reaches the browser.
 
