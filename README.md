@@ -14,6 +14,8 @@ Click the picture to watch the full walkthrough (1 min 26 s): entering a topic, 
 
 [![Watch the demo video](frontend/public/demo/demo.jpg)](https://ai-short-video-generator-ashy.vercel.app/demo/demo.mp4)
 
+You can also [download it from this repository](https://github.com/Shiva-code-og/AI-Short-Video-Generator/raw/main/frontend/public/demo/demo.mp4).
+
 ## Sample videos
 
 Made with this app. Click a picture to watch.
