@@ -1,8 +1,8 @@
 import SceneCard from './SceneCard.jsx'
 import Timeline from './Timeline.jsx'
 
-// Measured from real voiceovers: about 2.3 words per second.
-const WORDS_PER_SECOND = 2.3
+// The voices speak 2.2 to 3.1 words per second.
+const WORDS_PER_SECOND = 2.6
 
 function estimateSeconds(scenes) {
   const words = scenes.flatMap((scene) => scene.narration.trim().split(/\s+/)).length

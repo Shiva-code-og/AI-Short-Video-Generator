@@ -15,7 +15,7 @@ REQUEST = StoryboardRequest(topic="Why cats purr", scene_count=3)
 
 
 def reply(
-    count=3, narration="Cats purr for many reasons.", first_number=1, visual="A cat, view {}"
+    count=3, narration="word " * 18, first_number=1, visual="A cat, view {}"
 ):
     return json.dumps(
         [
@@ -81,6 +81,7 @@ def test_backup_model_is_used_when_the_first_is_unavailable(failure):
         reply(count=2),
         reply(narration="   "),
         reply(narration="word " * 40),
+        reply(narration="word " * 10),
         reply(visual="The same cat"),
     ],
 )
@@ -123,7 +124,7 @@ def test_prompt_contains_topic_count_and_word_budget():
     prompt = build_prompt(REQUEST)
     assert "Why cats purr" in prompt
     assert "exactly 3 scenes" in prompt
-    assert "about 18 words" in prompt
+    assert "about 19 words" in prompt
 
 
 @pytest.mark.parametrize("topic,count", [("  ", 3), ("hi", 3), ("x" * 501, 3), ("cats", 2), ("cats", 6)])

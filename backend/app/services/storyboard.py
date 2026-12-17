@@ -12,9 +12,11 @@ from app.models import Scene, StoryboardRequest
 
 logger = logging.getLogger(__name__)
 
-# About 24 seconds of speech, inside the 15-30 second target.
-TARGET_TOTAL_WORDS = 55
-MAX_TOTAL_WORDS = 64  # about 29 seconds at the slowest pace measured
+# The voices speak 2.2 to 3.1 words per second, so these limits give 15 to 30 seconds with
+# any of them.
+TARGET_TOTAL_WORDS = 58
+MIN_TOTAL_WORDS = 48
+MAX_TOTAL_WORDS = 64
 
 REQUEST_TIMEOUT_MS = 45_000
 REPLIES_PER_MODEL = 2
@@ -81,8 +83,8 @@ def parse_scenes(text: str | None, scene_count: int) -> list[Scene]:
         raise ValueError("two scenes have the same visual prompt")
 
     total_words = sum(len(scene.narration.split()) for scene in scenes)
-    if total_words > MAX_TOTAL_WORDS:
-        raise ValueError(f"narration is too long: {total_words} words")
+    if not MIN_TOTAL_WORDS <= total_words <= MAX_TOTAL_WORDS:
+        raise ValueError(f"narration has {total_words} words, outside the allowed length")
 
     # The list order is the story order, so number the scenes from it.
     return [
