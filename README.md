@@ -1,26 +1,60 @@
 # AI Short-Video Studio
 
-Turn a topic into a short narrated MP4. Enter an idea, review and edit the storyboard, then render and download the video.
+**Type a topic and get a short narrated video with captions.**
 
-**[Open the live app](https://ai-short-video-generator-ashy.vercel.app/)**. It runs on free servers, so the first visit can take a minute to start and a new video takes several minutes. The Sample Gallery plays straight away.
+The app writes the script, makes the pictures, records the voice and puts everything together as an MP4. You can review and change every scene before the video is made.
+
+**[Open the live app](https://ai-short-video-generator-ashy.vercel.app/)**
+
+> The live app runs on free servers. The first visit can take a minute to start, and making a new video takes several minutes. The sample videos play straight away.
 
 ![The studio with a finished video](docs/screenshot.png)
 
-## Features
-
-- Writes a 3 to 5 scene script with Google Gemini
-- Creates a picture for each scene with Pollinations.ai, with no key needed
-- Narrates each scene with a choice of six edge-tts voices
-- Lets you edit any scene while pictures are still loading, and remakes only what changed
-- Renders a 1280×720, 24 FPS H.264/AAC video with a slow zoom and smooth transitions
-- Shows live progress, with clear errors and a retry button
-- Plays the video in the browser, with one-click download
-
 ## Sample videos
 
-Three videos made with this app are in [`frontend/public/gallery`](frontend/public/gallery). They also appear in the app's Sample Gallery.
+Made with this app. Click a picture to watch.
 
-## Tech stack
+| Why is the Sun hot? | Messi or Ronaldo? | India wins the World Cup |
+|---|---|---|
+| [![Why is the Sun hot?](frontend/public/gallery/why-is-the-sun-hot.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/why-is-the-sun-hot.mp4) | [![Messi or Ronaldo?](frontend/public/gallery/messi-or-ronaldo.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/messi-or-ronaldo.mp4) | [![India wins the World Cup](frontend/public/gallery/india-wins-the-world-cup.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/india-wins-the-world-cup.mp4) |
+
+## How to use it
+
+1. Type a topic, then choose 3 to 5 scenes and a narrator voice.
+2. Click **Generate storyboard**.
+3. Read each scene. Change the narration or the picture description if you want to.
+4. Click **Render video**.
+5. Watch the video and click **Download MP4**.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Your topic"] --> B["Script<br/>Google Gemini"]
+    B --> C["Pictures<br/>Pollinations.ai"]
+    B --> D["Voice and caption times<br/>edge-tts"]
+    C --> E["You review and edit"]
+    D --> E
+    E --> F["Final MP4<br/>MoviePy + FFmpeg"]
+```
+
+| Step shown in the app | What happens |
+|---|---|
+| Generating Script | Gemini writes the scenes as structured JSON, and the app checks them |
+| Generating Visuals & Voiceover | Each scene gets a picture and a voiceover |
+| Rendering MP4 | Each picture stays on screen exactly as long as its voiceover, with captions and smooth transitions |
+
+## Features
+
+- **Editable storyboard:** change any scene, even while pictures are still loading. Only the changed parts are made again.
+- **Captions that follow the voice:** each phrase appears when the narrator starts saying it.
+- **Six narrator voices:** four American and two Indian.
+- **Live progress:** see which step is running. If something fails, you get a clear message and a **Try again** button.
+- **Right length:** scripts are checked so videos stay between 15 and 30 seconds.
+- **Standard output:** 1280×720, 24 FPS, H.264 video and AAC audio.
+- **Safe API key:** the key stays on the backend and never reaches the browser.
+
+## Built with
 
 | Part | Technology |
 |---|---|
@@ -28,34 +62,39 @@ Three videos made with this app are in [`frontend/public/gallery`](frontend/publ
 | Backend | Python, FastAPI, Uvicorn |
 | Script | Google Gemini API |
 | Pictures | Pollinations.ai |
-| Voiceover | edge-tts |
-| Video | MoviePy, FFmpeg |
+| Voice | edge-tts |
+| Video | MoviePy, FFmpeg, Pillow |
 
-## Setup
+## Run it on your computer
 
-You need Python 3.11 or newer, Node.js 22 or newer, and [FFmpeg](https://ffmpeg.org/download.html). Check that `ffmpeg -version` works in your terminal.
+### What you need
 
-### 1. Backend
+- Python 3.11 or newer
+- Node.js 22 or newer
+- [FFmpeg](https://ffmpeg.org/download.html). Run `ffmpeg -version` to check that it is installed.
+- A free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
+
+### Step 1: Start the backend
+
+On Windows:
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env
+```
+
+On macOS or Linux:
 
 ```bash
 cd backend
-python -m venv .venv
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
 ```
 
-Activate the virtual environment:
-
-```bash
-.venv\Scripts\activate        # Windows
-source .venv/bin/activate     # macOS or Linux
-```
-
-Install the packages:
-
-```bash
-pip install -r requirements.txt
-```
-
-Copy `.env.example` to `.env`, then add a free Gemini key from [Google AI Studio](https://aistudio.google.com/apikey):
+Open `backend/.env` and add your key:
 
 ```
 GEMINI_API_KEY=your_key_here
@@ -63,13 +102,14 @@ GEMINI_API_KEY=your_key_here
 
 Start the server:
 
-```bash
-uvicorn app.main:app
+```powershell
+.venv\Scripts\python -m uvicorn app.main:app     # Windows
+.venv/bin/python -m uvicorn app.main:app         # macOS or Linux
 ```
 
-### 2. Frontend
+### Step 2: Start the frontend
 
-In a second terminal:
+Open a second terminal in the project folder:
 
 ```bash
 cd frontend
@@ -79,40 +119,57 @@ npm run dev
 
 Open http://localhost:5173.
 
-## Run the tests
+If PowerShell blocks `npm`, use `npm.cmd` instead.
 
-```bash
-cd backend
-pytest
+### Run the tests
+
+In the `backend` folder:
+
+```powershell
+.venv\Scripts\python -m pytest     # Windows
+.venv/bin/python -m pytest         # macOS or Linux
 ```
 
-The tests use stand-ins for the online services, so they need no API key. FFmpeg is needed because one test renders a real video.
+The tests need FFmpeg but no API key.
+
+## Project structure
+
+```
+backend/
+  app/
+    api.py               web addresses the frontend calls
+    models.py            shape of the data
+    config.py            settings from .env
+    services/
+      storyboard.py      writes the script with Gemini
+      visuals.py         makes the pictures
+      voiceover.py       makes the voice
+      captions.py        times and draws the captions
+      assets.py          makes every file a project needs
+      compiler.py        builds the MP4
+      projects.py        runs the steps and tracks progress
+  tests/
+frontend/
+  src/                   React app
+  public/gallery/        sample videos
+docs/ARCHITECTURE.md     API and design decisions
+```
 
 ## Deploy
 
 The backend runs on [Render](https://render.com) and the frontend on [Vercel](https://vercel.com). Both have free plans.
 
-1. **Render:** choose **New > Blueprint** and connect this repository. Render reads `render.yaml` and asks for `GEMINI_API_KEY`.
-2. **Vercel:** import this repository and set **Root Directory** to `frontend`. `frontend/vercel.json` passes `/api` and `/media` requests to the backend, so its address must match your Render service.
-
-On the free plan the backend sleeps after 15 minutes without visitors and takes about a minute to wake. Rendering takes a few minutes because the free server is small. Generated videos are deleted when it restarts, so download the ones you want to keep.
-
-## How it works
-
-1. **Generating Script:** Gemini returns a JSON list of scenes, which is checked before use.
-2. **Generating Visuals & Voiceover:** voiceovers are made together. Pictures are made one at a time.
-3. **Review:** edit the narration or visual prompt of any scene.
-4. **Rendering MP4:** each picture lasts exactly as long as its voiceover.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the API and the reasons behind the main decisions.
+1. **Render:** choose **New > Blueprint** and connect this repository. Enter your `GEMINI_API_KEY` when asked.
+2. **Vercel:** put your Render address in `frontend/vercel.json`. Then import the repository and set **Root Directory** to `frontend`. No environment variables are needed.
 
 ## Known limits
 
-- **Pictures are slow.** Pollinations allows one free picture every 45 seconds per network, so a video takes a few minutes. The app waits and retries by itself.
-- **Free pictures have a small watermark,** and the free model draws some subjects poorly, such as close-ups of insects.
-- **Gemini can get facts wrong.** Review the narration before you share a video.
+- **Pictures are slow.** Pollinations allows one free picture every 45 seconds per network. The app waits and retries by itself.
+- **Picture quality varies.** The free model is weak at hands, faces and small animals, and adds a small watermark. Editing the visual prompt usually helps.
+- **Gemini can get facts wrong.** Read the narration before you share a video.
 - **Projects are kept in memory.** Restarting the backend forgets them. A production version would use a database.
+- **`gemini-2.5-flash` has been retired.** Google now sends its requests to `gemini-3.5-flash-lite`. The app also has `gemini-3.6-flash` as a backup. You can change the list with `GEMINI_MODELS` in `.env`.
 
-## A note on the Gemini model
+## Credits
 
-The app asks for `gemini-2.5-flash`. Google retired that model on 1 December 2026 and sends its requests to `gemini-3.5-flash-lite`. If it is busy, the app tries `gemini-3.6-flash`. You can change the list with `GEMINI_MODELS` in `.env`.
+Captions use the [Instrument Sans](https://github.com/Instrument/instrument-sans) font, under the SIL Open Font License.
