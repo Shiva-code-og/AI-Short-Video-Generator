@@ -20,7 +20,7 @@ def made(monkeypatch, tmp_path):
     """Replace both services with fakes that record what they were asked to make."""
     made = []
 
-    async def voiceover(narration, voice_id, destination):
+    async def voiceover(narration, voice_id, destination, captions):
         made.append(narration)
         destination.write_bytes(b"audio")
 

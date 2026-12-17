@@ -10,6 +10,7 @@ from PIL import Image, ImageOps
 from proglog import ProgressBarLogger
 
 from app.services.assets import SceneAssets
+from app.services.captions import CaptionPainter, load_captions
 
 logger = logging.getLogger(__name__)
 
@@ -58,8 +59,10 @@ def compile_video(
             voice = AudioFileClip(str(scene.audio))
             voices.append(voice)
             clip = _scene_clip(scene.image, voice.duration, index % 2 == 0, last_frame)
+            # Taken before captions are added, so old captions do not show in the transition.
             last_frame = clip.get_frame(clip.duration)
-            clips.append(clip.with_audio(voice))
+            painter = CaptionPainter(load_captions(scene.captions), SIZE)
+            clips.append(_with_captions(clip, painter).with_audio(voice))
 
         video = concatenate_videoclips(clips).with_effects([vfx.FadeOut(TRANSITION_SECONDS)])
         video.write_videofile(
@@ -84,6 +87,10 @@ def compile_video(
             voice.close()
         partial.unlink(missing_ok=True)
         partial_audio.unlink(missing_ok=True)
+
+
+def _with_captions(clip: VideoClip, painter: CaptionPainter) -> VideoClip:
+    return clip.transform(lambda get_frame, time: painter.paint(get_frame(time), time))
 
 
 def _scene_clip(

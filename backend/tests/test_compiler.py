@@ -5,6 +5,7 @@ import pytest
 from PIL import Image
 
 from app.services.assets import SceneAssets
+from app.services.captions import Caption, save_captions
 from app.services.compiler import VideoError, compile_video
 
 
@@ -16,7 +17,9 @@ def make_scene(folder, number, seconds, size, color):
         check=True,
     )
     Image.new("RGB", size, color).save(image)
-    return SceneAssets(scene_number=number, audio=audio, image=image)
+    scene = SceneAssets(scene_number=number, audio=audio, image=image)
+    save_captions([Caption(f"Scene {number}", 0.1)], scene.captions)
+    return scene
 
 
 def probe(path):

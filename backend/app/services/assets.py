@@ -22,6 +22,10 @@ class SceneAssets:
     image: Path
 
     @property
+    def captions(self) -> Path:
+        return self.audio.with_suffix(".json")
+
+    @property
     def complete(self) -> bool:
         return self.audio.exists() and self.image.exists()
 
@@ -60,10 +64,12 @@ async def generate_assets(
 
     async def make_audio(index: int) -> None:
         scene = scenes[index]
-        path = plan_assets(project_id, scene, voice_id).audio
-        if not path.exists():
+        files = plan_assets(project_id, scene, voice_id)
+        if not files.audio.exists():
             try:
-                await create_voiceover(scene.narration, voice_id, path)
+                await create_voiceover(
+                    scene.narration, voice_id, files.audio, files.captions
+                )
             except VoiceoverError as error:
                 raise AssetError(f"Scene {scene.scene_number}: {error}") from error
 

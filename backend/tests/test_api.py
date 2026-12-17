@@ -22,8 +22,12 @@ def storyboard(request):
     ]
 
 
-async def save_text(text, *args):
-    args[-1].write_bytes(text.encode())
+async def save_voice(narration, voice_id, audio, captions):
+    audio.write_bytes(narration.encode())
+
+
+async def save_image(prompt, seed, destination):
+    destination.write_bytes(prompt.encode())
 
 
 def save_video(scenes, destination, on_progress):
@@ -36,8 +40,8 @@ def save_video(scenes, destination, on_progress):
 def client(monkeypatch):
     """The real API with every outside service replaced by a fast fake."""
     monkeypatch.setattr(projects, "generate_storyboard", storyboard)
-    monkeypatch.setattr(assets, "create_voiceover", save_text)
-    monkeypatch.setattr(assets, "create_image", save_text)
+    monkeypatch.setattr(assets, "create_voiceover", save_voice)
+    monkeypatch.setattr(assets, "create_image", save_image)
     monkeypatch.setattr(projects, "compile_video", save_video)
     with TestClient(app) as client:
         yield client
