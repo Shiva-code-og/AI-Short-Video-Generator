@@ -8,7 +8,11 @@ The app writes the script, makes the pictures, records the voice and puts everyt
 
 > The live app runs on free servers. The first visit can take a minute to start, and making a new video takes several minutes. The sample videos play straight away.
 
-![The studio with a finished video](docs/screenshot.png)
+## Demo video
+
+Click the picture to watch the full walkthrough (1 min 26 s): entering a topic, editing the storyboard, making the pictures and voices, and playing the final MP4. Waiting time is cut and marked on screen.
+
+[![Watch the demo video](frontend/public/demo/demo.jpg)](https://ai-short-video-generator-ashy.vercel.app/demo/demo.mp4)
 
 ## Sample videos
 
@@ -43,6 +47,8 @@ flowchart LR
 | Generating Script | Gemini writes the scenes as structured JSON, and the app checks them |
 | Generating Visuals & Voiceover | Each scene gets a picture and a voiceover |
 | Rendering MP4 | Each picture stays on screen exactly as long as its voiceover, with captions and smooth transitions |
+
+![The studio with a finished video](docs/screenshot.png)
 
 ## Features
 
@@ -152,6 +158,7 @@ backend/
 frontend/
   src/                   React app
   public/gallery/        sample videos
+  public/demo/           demo video
 docs/ARCHITECTURE.md     API and design decisions
 ```
 
