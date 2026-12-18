@@ -28,7 +28,7 @@ Made with this app. Click a picture to watch.
 
 1. Type a topic, then choose 3 to 5 scenes and a narrator voice.
 2. Click **Generate storyboard**.
-3. Read each scene. Change the narration or the picture description if you want to.
+3. Read each scene. Change the narration or the picture description, or click **Try another picture**.
 4. Click **Render video**.
 5. Watch the video and click **Download MP4**.
 
@@ -55,6 +55,7 @@ flowchart LR
 ## Features
 
 - **Editable storyboard:** change any scene, even while pictures are still loading. Only the changed parts are made again.
+- **Try another picture:** not happy with a picture? Get a new version from the same description. Every version is kept, so you can click back to the best one.
 - **Captions that follow the voice:** each phrase appears when the narrator starts saying it.
 - **Six narrator voices:** four American and two Indian.
 - **Live progress:** see which step is running. If something fails, you get a clear message and a **Try again** button.

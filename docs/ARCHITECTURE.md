@@ -34,6 +34,7 @@ The browser only talks to FastAPI. The Gemini key stays in `backend/.env`.
 | POST | `/api/projects` | Start a project from topic, scene count and voice |
 | GET | `/api/projects/{id}` | Get progress, scenes and errors |
 | PATCH | `/api/projects/{id}/scenes/{n}` | Edit a scene |
+| POST | `/api/projects/{id}/scenes/{n}/new-picture` | Make another picture from the same prompt |
 | POST | `/api/projects/{id}/assets` | Create files for edited scenes, or retry after an error |
 | POST | `/api/projects/{id}/render` | Render the MP4 |
 | GET | `/api/projects/{id}/video` | Download the MP4 |
@@ -50,6 +51,7 @@ A project is in one of four stages: `script`, `assets`, `review` or `render`. If
 | Scenes can be edited while images load | Images are the slowest step, so the user does not have to wait to start editing |
 | Narration has a word budget based on scene count | Keeps videos within 15–30 seconds |
 | File names include a hash of the text they were made from | Only edited parts are regenerated, and a failed run continues where it stopped |
+| Each scene stores an image seed, and picture file names include it | A new seed gives a new picture, and earlier pictures stay on disk so the user can switch back |
 | Images are requested one at a time, waiting as long as the service asks | Pollinations allows one free image every 45 seconds per network |
 | Voiceovers are made in parallel | edge-tts has no such limit, so all scenes finish in seconds |
 | Transitions blend in the previous scene's last frame | Each scene stays exactly as long as its audio, and voices never overlap |
