@@ -2,10 +2,16 @@ import { useState } from 'react'
 
 const SCENE_COUNTS = [3, 4, 5]
 
+const VISUAL_MODES = [
+  { value: 'video', label: 'Video clips', detail: 'Real motion. Free, a few clips a day.' },
+  { value: 'images', label: 'Pictures', detail: 'Still images with a slow zoom. Slower to make.' },
+]
+
 export default function TopicForm({ voices, busy, onSubmit }) {
   const [topic, setTopic] = useState('')
   const [sceneCount, setSceneCount] = useState(3)
   const [voiceId, setVoiceId] = useState('')
+  const [visualMode, setVisualMode] = useState('video')
   const [sending, setSending] = useState(false)
 
   const ready = topic.trim().length >= 3 && voices.length > 0
@@ -17,6 +23,7 @@ export default function TopicForm({ voices, busy, onSubmit }) {
       topic: topic.trim(),
       scene_count: sceneCount,
       voice_id: voiceId || voices[0].id,
+      visual_mode: visualMode,
     })
     setSending(false)
   }
@@ -55,6 +62,31 @@ export default function TopicForm({ voices, busy, onSubmit }) {
                 className="sr-only"
               />
               {count}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 font-semibold">Visuals</legend>
+        <div className="space-y-2">
+          {VISUAL_MODES.map((mode) => (
+            <label
+              key={mode.value}
+              className="flex cursor-pointer gap-3 rounded-lg border border-line bg-field p-3 has-checked:border-lamp has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-lamp"
+            >
+              <input
+                type="radio"
+                name="visuals"
+                value={mode.value}
+                checked={visualMode === mode.value}
+                onChange={() => setVisualMode(mode.value)}
+                className="mt-1 accent-lamp"
+              />
+              <span>
+                <span className="block font-semibold">{mode.label}</span>
+                <span className="block text-sm text-soft">{mode.detail}</span>
+              </span>
             </label>
           ))}
         </div>

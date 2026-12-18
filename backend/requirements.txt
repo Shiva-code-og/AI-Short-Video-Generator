@@ -7,6 +7,8 @@ google-genai==3.10.0
 httpx2==2.18.1  # used by google-genai; needed to catch its network errors
 requests==2.34.2
 edge-tts==7.4.2
+gradio_client==2.7.2  # calls the free LTX-Video demo on Hugging Face
+httpx==0.29.0  # used by gradio_client; needed to catch its network errors
 aiohttp==3.14.5  # used by edge-tts; needed to catch its network errors
 
 # Video
@@ -20,4 +22,3 @@ python-dotenv==1.2.4
 
 # Tests
 pytest==9.2.0
-httpx==0.29.0

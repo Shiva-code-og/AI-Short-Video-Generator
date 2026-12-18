@@ -9,6 +9,11 @@ Topic = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, ma
 SceneText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
+class VisualMode(StrEnum):
+    VIDEO = "video"  # short clips with real motion
+    IMAGES = "images"  # still pictures with a slow zoom
+
+
 class StoryboardRequest(BaseModel):
     topic: Topic
     scene_count: int = Field(ge=3, le=5)
@@ -63,6 +68,7 @@ class ProjectView(BaseModel):
     id: str
     topic: str
     voice_id: str
+    visual_mode: VisualMode
     scene_count: int
     stage: Stage
     busy: bool

@@ -46,14 +46,18 @@ narration:
 - Keep facts accurate, and do not invent details.
 
 visual_prompt:
-- One image description of 20 to 35 words: main subject, setting, lighting and art style.
+- One continuous shot of 25 to 45 words, which may become a picture or a short video clip.
 - Start with the main subject and what it is doing, and make it large in the frame.
+- Describe the movement: what moves, and how the camera moves (for example "the camera slowly
+  pushes in", "a smooth tracking shot", "the camera tilts up").
 - Show a different moment in every scene. Change the action, the place or the distance, so the
   images are easy to tell apart.
 - Use the same art style in every scene. If a character returns, describe their looks again,
   because each image is generated separately.
-- Choose a clear illustrated or painted style with the whole subject in sharp view. Avoid macro
-  photography, soft focus and silhouettes.
+- Choose one clear style, such as cinematic realistic, 3D animation or illustrated, with the whole
+  subject in sharp view. Avoid macro photography, soft focus and silhouettes.
+- Describe machines and vehicles with machine words (wheels, panels, landing legs), so they are
+  not drawn as animals.
 - Never name or depict a real person, even when the narration is about them. Show places, objects,
   crowds or unnamed people seen from behind.
 - Do not ask for text, captions, logos or watermarks in the image.

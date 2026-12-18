@@ -12,7 +12,12 @@ from app.services.storyboard import StoryboardError
 from app.services.visuals import VisualError
 from app.services.voiceover import VOICES
 
-NEW_PROJECT = {"topic": "Why cats purr?", "scene_count": 3, "voice_id": VOICES[0].id}
+NEW_PROJECT = {
+    "topic": "Why cats purr?",
+    "scene_count": 3,
+    "voice_id": VOICES[0].id,
+    "visual_mode": "images",
+}
 
 
 def storyboard(request):
@@ -32,6 +37,10 @@ async def save_image(prompt, seed, destination):
     destination.write_bytes(f"{prompt} #{seed}".encode())
 
 
+async def save_clip(prompt, seed, seconds, destination):
+    destination.write_bytes(f"clip {prompt} #{seed} {seconds}s".encode())
+
+
 def save_video(scenes, destination, on_progress):
     destination.parent.mkdir(parents=True, exist_ok=True)
     on_progress(100)
@@ -44,6 +53,8 @@ def client(monkeypatch):
     monkeypatch.setattr(projects, "generate_storyboard", storyboard)
     monkeypatch.setattr(assets, "create_voiceover", save_voice)
     monkeypatch.setattr(assets, "create_image", save_image)
+    monkeypatch.setattr(assets, "create_clip", save_clip)
+    monkeypatch.setattr(assets, "_seconds_of_audio", lambda path: 5.5)
     monkeypatch.setattr(projects, "compile_video", save_video)
     with TestClient(app) as client:
         yield client
@@ -240,3 +251,19 @@ def test_no_new_picture_while_rendering_or_for_unknown_scenes(client, monkeypatc
     finally:
         release.set()
     wait_until_idle(client, project["id"])
+
+
+def test_video_mode_makes_clips_as_long_as_the_voice(client):
+    response = client.post("/api/projects", json=NEW_PROJECT | {"visual_mode": "video"})
+    project = wait_until_idle(client, response.json()["id"])
+    assert project["visual_mode"] == "video"
+    scene = project["scenes"][0]
+    assert scene["image_url"].endswith(".mp4")
+    assert client.get(scene["image_url"]).content == b"clip Picture 1 #1 5.5s"
+
+
+def test_video_is_the_default_mode(client):
+    project = {key: value for key, value in NEW_PROJECT.items() if key != "visual_mode"}
+    response = client.post("/api/projects", json=project)
+    assert response.json()["visual_mode"] == "video"
+    wait_until_idle(client, response.json()["id"])

@@ -22,6 +22,36 @@ def make_scene(folder, number, seconds, size, color):
     return scene
 
 
+def make_clip_scene(folder, number, seconds, clip_seconds, color):
+    """A scene whose visual is a short video clip instead of a picture."""
+    scene = make_scene(folder, number, seconds, (64, 36), color)
+    clip = folder / f"{number}.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+         f"color=c={color}:s=1024x576:r=30:d={clip_seconds}", str(clip)],
+        check=True,
+    )
+    return SceneAssets(scene_number=number, audio=scene.audio, image=clip)
+
+
+def test_clips_are_fitted_to_the_screen_and_the_voice(tmp_path):
+    scenes = [
+        make_clip_scene(tmp_path, 1, 2.5, 1.5, "red"),
+        make_clip_scene(tmp_path, 2, 1.5, 4.0, "blue"),
+    ]
+    output = tmp_path / "output" / "video.mp4"
+    compile_video(scenes, output)
+
+    info = probe(output)
+    video = next(s for s in info["streams"] if s["codec_type"] == "video")
+    assert (video["width"], video["height"]) == (1280, 720)
+    assert float(info["format"]["duration"]) == pytest.approx(4.0, abs=0.1)
+    red, _, blue = frame_color(output, 2.3)
+    assert red > 200 and blue < 50
+    red, _, blue = frame_color(output, 3.2)
+    assert red < 50 and blue > 200
+
+
 def probe(path):
     command = ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)]
     return json.loads(subprocess.check_output(command))

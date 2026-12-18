@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.config import settings
-from app.models import Scene, SceneEdit, Stage, StoryboardRequest
+from app.models import Scene, SceneEdit, Stage, StoryboardRequest, VisualMode
 from app.services.assets import (
     AssetError,
     SceneAssets,
@@ -35,6 +35,7 @@ class ProjectBusyError(Exception):
 class Project:
     request: StoryboardRequest
     voice_id: str
+    visual_mode: VisualMode = VisualMode.VIDEO
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     stage: Stage = Stage.SCRIPT
     error: str | None = None
@@ -49,12 +50,14 @@ class Project:
         return self.task is not None and not self.task.done()
 
     def assets(self) -> list[SceneAssets]:
-        return [plan_assets(self.id, scene, self.voice_id) for scene in self.scenes]
+        return [
+            plan_assets(self.id, scene, self.voice_id, self.visual_mode) for scene in self.scenes
+        ]
 
     def picture_options(self, scene: Scene) -> list[tuple[int, Path]]:
         """Pictures already made for the scene's current visual prompt."""
         seeds = self.seeds_tried.get(scene.scene_number, [scene.image_seed])
-        paths = [(seed, image_path(self.id, scene, seed)) for seed in seeds]
+        paths = [(seed, image_path(self.id, scene, seed, self.visual_mode)) for seed in seeds]
         return [(seed, path) for seed, path in paths if path.exists()]
 
     def video_path(self) -> Path:
@@ -70,8 +73,10 @@ def find_project(project_id: str) -> Project | None:
     return _projects.get(project_id)
 
 
-def start_project(request: StoryboardRequest, voice_id: str) -> Project:
-    project = Project(request=request, voice_id=voice_id)
+def start_project(
+    request: StoryboardRequest, voice_id: str, visual_mode: VisualMode = VisualMode.VIDEO
+) -> Project:
+    project = Project(request=request, voice_id=voice_id, visual_mode=visual_mode)
     _projects[project.id] = project
     _start(project, _write_script_and_assets(project))
     return project
@@ -157,7 +162,7 @@ async def _write_script_and_assets(project: Project) -> None:
 
 async def _create_assets(project: Project) -> None:
     project.stage = Stage.ASSETS
-    await generate_assets(project.id, project.scenes, project.voice_id)
+    await generate_assets(project.id, project.scenes, project.voice_id, project.visual_mode)
     project.stage = Stage.REVIEW
 
 

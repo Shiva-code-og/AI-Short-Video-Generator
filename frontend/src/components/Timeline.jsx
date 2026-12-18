@@ -1,3 +1,5 @@
+import Visual from './Visual.jsx'
+
 /** A strip like the one in a video editor. Wider scenes have more words to speak. */
 export default function Timeline({ scenes }) {
   return (
@@ -11,7 +13,7 @@ export default function Timeline({ scenes }) {
           className="relative min-w-0 basis-0 bg-field -outline-offset-2"
         >
           {scene.image_url && (
-            <img src={scene.image_url} alt="" className="size-full object-cover opacity-75" />
+            <Visual url={scene.image_url} small className="size-full object-cover opacity-75" />
           )}
           <span className="absolute bottom-1.5 left-1.5 rounded bg-ground/85 px-1.5 text-sm font-semibold">
             {scene.scene_number}

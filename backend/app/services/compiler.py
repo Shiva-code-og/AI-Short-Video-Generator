@@ -1,11 +1,11 @@
-"""Joins scene images and voiceovers into one MP4 using MoviePy and FFmpeg."""
+"""Joins scene pictures or clips and voiceovers into one MP4 using MoviePy and FFmpeg."""
 
 import logging
 from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from moviepy import AudioFileClip, VideoClip, concatenate_videoclips, vfx
+from moviepy import AudioFileClip, VideoClip, VideoFileClip, concatenate_videoclips, vfx
 from PIL import Image, ImageOps
 from proglog import ProgressBarLogger
 
@@ -51,14 +51,19 @@ def compile_video(
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(f"{destination.stem}.part.mp4")
     partial_audio = destination.with_name(f"{destination.stem}.part.m4a")
-    voices: list[AudioFileClip] = []
+    opened: list[AudioFileClip | VideoFileClip] = []
     try:
         clips = []
         last_frame = None
         for index, scene in enumerate(scenes):
             voice = AudioFileClip(str(scene.audio))
-            voices.append(voice)
-            clip = _scene_clip(scene.image, voice.duration, index % 2 == 0, last_frame)
+            opened.append(voice)
+            if scene.image.suffix == ".mp4":
+                source = VideoFileClip(str(scene.image), audio=False)
+                opened.append(source)
+                clip = _moving_clip(source, voice.duration, last_frame)
+            else:
+                clip = _scene_clip(scene.image, voice.duration, index % 2 == 0, last_frame)
             # Taken before captions are added, so old captions do not show in the transition.
             last_frame = clip.get_frame(clip.duration)
             painter = CaptionPainter(load_captions(scene.captions), SIZE)
@@ -83,14 +88,37 @@ def compile_video(
         logger.exception("Rendering failed")
         raise VideoError("The video could not be rendered. Please try again.") from error
     finally:
-        for voice in voices:
-            voice.close()
+        for media in opened:
+            media.close()
         partial.unlink(missing_ok=True)
         partial_audio.unlink(missing_ok=True)
 
 
 def _with_captions(clip: VideoClip, painter: CaptionPainter) -> VideoClip:
     return clip.transform(lambda get_frame, time: painter.paint(get_frame(time), time))
+
+
+def _moving_clip(
+    source: VideoFileClip, duration: float, previous_frame: np.ndarray | None
+) -> VideoClip:
+    """A generated clip, fitted to the screen and slowed or sped up to last `duration`."""
+    width, height = SIZE
+    scale = max(width / source.w, height / source.h)
+    fitted = source.resized(scale).cropped(
+        x_center=source.w * scale / 2, y_center=source.h * scale / 2, width=width, height=height
+    )
+    timed = fitted.with_effects([vfx.MultiplySpeed(final_duration=duration)])
+    transition = min(TRANSITION_SECONDS, duration / 2)
+    last_time = duration - 1 / FPS
+
+    def frame_at(time: float) -> np.ndarray:
+        frame = timed.get_frame(min(time, last_time))
+        if previous_frame is not None and time < transition:
+            amount = time / transition
+            frame = (previous_frame * (1 - amount) + frame * amount).astype(np.uint8)
+        return frame
+
+    return VideoClip(frame_at, duration=duration)
 
 
 def _scene_clip(

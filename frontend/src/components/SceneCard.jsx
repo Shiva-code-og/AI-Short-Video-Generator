@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Visual from './Visual.jsx'
 
 /** A text box that saves when the user leaves it. */
 function EditableText({ id, label, value, rows, disabled, onSave }) {
@@ -31,12 +32,12 @@ function EditableText({ id, label, value, rows, disabled, onSave }) {
   )
 }
 
-/** Every picture made for this prompt. Click one to use it in the video. */
-function PictureChoices({ scene, locked, onChoose }) {
+/** Every picture or clip made for this prompt. Click one to use it in the video. */
+function PictureChoices({ scene, noun, locked, onChoose }) {
   if (scene.picture_options.length < 2) return null
   return (
     <fieldset className="mt-3">
-      <legend className="mb-1.5 text-sm text-soft">Pictures so far: choose one</legend>
+      <legend className="mb-1.5 text-sm text-soft">Your {noun}s so far: choose one</legend>
       <div className="flex flex-wrap gap-2">
         {scene.picture_options.map((option, index) => {
           const chosen = option.seed === scene.image_seed
@@ -46,11 +47,11 @@ function PictureChoices({ scene, locked, onChoose }) {
               type="button"
               disabled={locked || chosen}
               aria-pressed={chosen}
-              aria-label={`Use picture ${index + 1}`}
+              aria-label={`Use ${noun} ${index + 1}`}
               onClick={() => onChoose(option.seed)}
               className={`w-20 overflow-hidden rounded-md border-2 disabled:cursor-default ${chosen ? 'border-lamp' : 'border-transparent opacity-70 hover:opacity-100'}`}
             >
-              <img src={option.url} alt="" className="aspect-video w-full object-cover" />
+              <Visual url={option.url} small className="aspect-video w-full object-cover" />
             </button>
           )
         })}
@@ -59,8 +60,9 @@ function PictureChoices({ scene, locked, onChoose }) {
   )
 }
 
-export default function SceneCard({ scene, creating, locked, onSave, onNewPicture }) {
+export default function SceneCard({ scene, video, creating, locked, onSave, onNewPicture }) {
   const number = scene.scene_number
+  const noun = video ? 'clip' : 'picture'
 
   return (
     <li
@@ -70,16 +72,17 @@ export default function SceneCard({ scene, creating, locked, onSave, onNewPictur
       <div>
         <h3 className="mb-3 text-lg font-bold">Scene {number}</h3>
         {scene.image_url ? (
-          <img
-            src={scene.image_url}
-            alt={scene.visual_prompt}
+          <Visual
+            key={scene.image_url}
+            url={scene.image_url}
+            description={scene.visual_prompt}
             className="aspect-video w-full rounded-lg object-cover"
           />
         ) : (
           <div
             className={`grid aspect-video w-full place-items-center rounded-lg bg-field text-soft ${creating ? 'animate-pulse' : ''}`}
           >
-            {creating ? 'Waiting for picture' : 'New picture needed'}
+            {creating ? `Waiting for ${noun}` : `New ${noun} needed`}
           </div>
         )}
         <button
@@ -88,10 +91,11 @@ export default function SceneCard({ scene, creating, locked, onSave, onNewPictur
           disabled={locked || !scene.image_url}
           className="mt-3 text-sm font-semibold text-lamp underline-offset-4 hover:underline disabled:text-soft disabled:no-underline"
         >
-          Try another picture
+          Try another {noun}
         </button>
         <PictureChoices
           scene={scene}
+          noun={noun}
           locked={locked}
           onChoose={(seed) => onSave({ image_seed: seed })}
         />

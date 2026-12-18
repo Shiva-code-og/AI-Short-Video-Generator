@@ -18,6 +18,8 @@ export default function Storyboard({
 }) {
   const { scenes, busy, stage } = project
   const creating = busy && stage === 'assets'
+  const video = project.visual_mode === 'video'
+  const noun = video ? 'clip' : 'picture'
   const locked = busy && stage === 'render'
   const complete = scenes.every((scene) => scene.audio_url && scene.image_url)
 
@@ -36,8 +38,10 @@ export default function Storyboard({
 
       <p className="max-w-prose text-soft">
         {creating
-          ? 'Free pictures arrive one at a time and can take a minute or more each. You can edit the scenes while you wait.'
-          : 'Edit any text below. It saves when you click away, and only the parts you changed are made again. Not happy with a picture? Try another one.'}
+          ? video
+            ? 'Voices come first, then each clip is made on a free shared GPU, usually in under a minute. You can edit the scenes while you wait.'
+            : 'Free pictures arrive one at a time and can take a minute or more each. You can edit the scenes while you wait.'
+          : `Edit any text below. It saves when you click away, and only the parts you changed are made again. Not happy with a ${noun}? Try another one.`}
       </p>
 
       <ul className="space-y-4">
@@ -45,6 +49,7 @@ export default function Storyboard({
           <SceneCard
             key={scene.scene_number}
             scene={scene}
+            video={video}
             creating={creating}
             locked={locked}
             onSave={(changes) => onSaveScene(scene.scene_number, changes)}

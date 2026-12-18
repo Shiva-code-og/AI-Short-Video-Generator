@@ -6,6 +6,8 @@ import pytest
 from app.models import Scene
 from app.services import assets
 from app.services.assets import AssetError, generate_assets
+from app.models import VisualMode
+from app.services.clips import ClipError
 from app.services.visuals import VisualError
 from app.services.voiceover import VOICES, VoiceoverError
 
@@ -103,3 +105,48 @@ def test_a_new_seed_makes_a_new_picture_and_keeps_the_old_one(made):
     second = run([SCENES[0].model_copy(update={"image_seed": 99}), *SCENES[1:]])[0].image
     assert made == ["Picture 1"]
     assert first != second and first.exists() and second.exists()
+
+
+@pytest.fixture
+def clips(made, monkeypatch):
+    """A fake clip service that records the prompt and requested length."""
+    requested = []
+
+    async def clip(prompt, seed, seconds, destination):
+        requested.append((prompt, seconds))
+        destination.write_bytes(b"clip")
+
+    monkeypatch.setattr(assets, "create_clip", clip)
+    monkeypatch.setattr(assets, "_seconds_of_audio", lambda path: 6.25)
+    return requested
+
+
+def test_video_mode_makes_voices_first_then_clips_of_that_length(made, clips):
+    result = asyncio.run(generate_assets("project", list(SCENES), VOICE, VisualMode.VIDEO))
+    assert all(r.image.suffix == ".mp4" and r.complete for r in result)
+    assert clips == [(f"Picture {n}", 6.25) for n in (1, 2, 3)]
+    assert made == ["Line 1", "Line 2", "Line 3"]
+
+
+def test_video_mode_reports_which_clip_failed(made, clips, monkeypatch):
+    async def fails(*args):
+        raise ClipError("daily limit is used up")
+
+    monkeypatch.setattr(assets, "create_clip", fails)
+    with pytest.raises(AssetError, match="Scene 1: daily limit"):
+        asyncio.run(generate_assets("project", list(SCENES), VOICE, VisualMode.VIDEO))
+
+
+def test_video_mode_handles_narration_edited_while_clips_are_made(made, clips, monkeypatch):
+    scenes = list(SCENES)
+    fake_clip = assets.create_clip
+
+    async def user_edits_meanwhile(prompt, seed, seconds, destination):
+        if prompt == "Picture 1":
+            scenes[1] = scenes[1].model_copy(update={"narration": "Late line"})
+        await fake_clip(prompt, seed, seconds, destination)
+
+    monkeypatch.setattr(assets, "create_clip", user_edits_meanwhile)
+    result = asyncio.run(generate_assets("project", scenes, VOICE, VisualMode.VIDEO))
+    assert all(r.complete for r in result)
+    assert "Late line" in made

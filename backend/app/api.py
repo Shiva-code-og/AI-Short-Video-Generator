@@ -15,6 +15,7 @@ from app.models import (
     SceneEdit,
     SceneView,
     StoryboardRequest,
+    VisualMode,
     Voice,
 )
 from app.services import projects
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/api")
 
 class CreateProject(StoryboardRequest):
     voice_id: str
+    visual_mode: VisualMode = VisualMode.VIDEO
 
     @field_validator("voice_id")
     @classmethod
@@ -53,6 +55,7 @@ def to_view(project: Project) -> ProjectView:
         id=project.id,
         topic=project.request.topic,
         voice_id=project.voice_id,
+        visual_mode=project.visual_mode,
         scene_count=project.request.scene_count,
         stage=project.stage,
         busy=project.busy,
@@ -95,7 +98,7 @@ def list_voices() -> list[Voice]:
 @router.post("/projects", status_code=202)
 async def create_project(request: CreateProject) -> ProjectView:
     """Start writing the script and creating the assets in the background."""
-    return to_view(projects.start_project(request, request.voice_id))
+    return to_view(projects.start_project(request, request.voice_id, request.visual_mode))
 
 
 @router.get("/projects/{project_id}")

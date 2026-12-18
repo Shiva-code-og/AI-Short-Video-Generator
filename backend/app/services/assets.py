@@ -1,4 +1,4 @@
-"""Creates the voiceover and image for every scene."""
+"""Creates the voiceover and the picture or video clip for every scene."""
 
 import asyncio
 import hashlib
@@ -6,7 +6,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.config import settings
-from app.models import Scene
+from moviepy import AudioFileClip
+
+from app.models import Scene, VisualMode
+from app.services.clips import ClipError, create_clip
 from app.services.visuals import VisualError, create_image
 from app.services.voiceover import VoiceoverError, create_voiceover
 
@@ -19,6 +22,7 @@ class AssetError(Exception):
 class SceneAssets:
     scene_number: int
     audio: Path
+    # The scene's picture (.jpg), or its video clip (.mp4) in video mode.
     image: Path
 
     @property
@@ -34,12 +38,15 @@ def short_hash(*parts: str) -> str:
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
-def image_path(project_id: str, scene: Scene, seed: int) -> Path:
-    name = f"scene_{scene.scene_number}_{short_hash(scene.visual_prompt, str(seed))}.jpg"
+def image_path(project_id: str, scene: Scene, seed: int, mode: VisualMode) -> Path:
+    suffix = ".mp4" if mode is VisualMode.VIDEO else ".jpg"
+    name = f"scene_{scene.scene_number}_{short_hash(scene.visual_prompt, str(seed))}{suffix}"
     return settings.visuals_dir / project_id / name
 
 
-def plan_assets(project_id: str, scene: Scene, voice_id: str) -> SceneAssets:
+def plan_assets(
+    project_id: str, scene: Scene, voice_id: str, mode: VisualMode = VisualMode.IMAGES
+) -> SceneAssets:
     """Decide the file names for a scene.
 
     Each name includes a hash of what the file was made from. An unchanged scene keeps its
@@ -50,12 +57,15 @@ def plan_assets(project_id: str, scene: Scene, voice_id: str) -> SceneAssets:
     return SceneAssets(
         scene_number=scene.scene_number,
         audio=settings.audio_dir / project_id / f"{name}_{audio_hash}.mp3",
-        image=image_path(project_id, scene, scene.image_seed),
+        image=image_path(project_id, scene, scene.image_seed, mode),
     )
 
 
 async def generate_assets(
-    project_id: str, scenes: list[Scene], voice_id: str
+    project_id: str,
+    scenes: list[Scene],
+    voice_id: str,
+    mode: VisualMode = VisualMode.IMAGES,
 ) -> list[SceneAssets]:
     """Create every missing file. Raises AssetError if one cannot be made.
 
@@ -68,7 +78,7 @@ async def generate_assets(
 
     async def make_audio(index: int) -> None:
         scene = scenes[index]
-        files = plan_assets(project_id, scene, voice_id)
+        files = plan_assets(project_id, scene, voice_id, mode)
         if not files.audio.exists():
             try:
                 await create_voiceover(
@@ -80,24 +90,54 @@ async def generate_assets(
     async def make_images() -> None:
         for index in range(len(scenes)):
             scene = scenes[index]
-            path = plan_assets(project_id, scene, voice_id).image
+            path = plan_assets(project_id, scene, voice_id, mode).image
             if not path.exists():
                 try:
                     await create_image(scene.visual_prompt, scene.image_seed, path)
                 except VisualError as error:
                     raise AssetError(f"Scene {scene.scene_number}: {error}") from error
 
-    while True:
-        # Voiceovers run together. Images run one by one because of the free limit.
-        results = await asyncio.gather(
-            make_images(),
-            *(make_audio(index) for index in range(len(scenes))),
-            return_exceptions=True,
-        )
-        for result in results:
-            if isinstance(result, BaseException):
-                raise result
+    async def make_clips() -> None:
+        for index in range(len(scenes)):
+            scene = scenes[index]
+            files = plan_assets(project_id, scene, voice_id, mode)
+            if not files.image.exists():
+                # The narration may have been edited since the voices were made.
+                await make_audio(index)
+                try:
+                    seconds = await asyncio.to_thread(_seconds_of_audio, files.audio)
+                    await create_clip(scene.visual_prompt, scene.image_seed, seconds, files.image)
+                except ClipError as error:
+                    raise AssetError(f"Scene {scene.scene_number}: {error}") from error
 
-        plan = [plan_assets(project_id, scene, voice_id) for scene in scenes]
+    async def make_all_audio() -> None:
+        results = await asyncio.gather(
+            *(make_audio(index) for index in range(len(scenes))), return_exceptions=True
+        )
+        _raise_first_error(results)
+
+    while True:
+        if mode is VisualMode.VIDEO:
+            # Each clip is made as long as its voiceover, so the voices come first.
+            await make_all_audio()
+            await make_clips()
+        else:
+            # Voiceovers run together. Images run one by one because of the free limit.
+            _raise_first_error(
+                await asyncio.gather(make_images(), make_all_audio(), return_exceptions=True)
+            )
+
+        plan = [plan_assets(project_id, scene, voice_id, mode) for scene in scenes]
         if all(files.complete for files in plan):
             return plan
+
+
+def _raise_first_error(results: list) -> None:
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+
+
+def _seconds_of_audio(path: Path) -> float:
+    with AudioFileClip(str(path)) as audio:
+        return audio.duration

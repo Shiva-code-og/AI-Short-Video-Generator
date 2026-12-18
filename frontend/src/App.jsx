@@ -145,7 +145,11 @@ export default function App() {
         <a href="https://pollinations.ai" className="underline">
           Pollinations.ai
         </a>
-        . Voices by edge-tts.
+        . Video clips by{' '}
+        <a href="https://huggingface.co/spaces/Lightricks/ltx-video-distilled" className="underline">
+          LTX-Video
+        </a>{' '}
+        on Hugging Face. Voices by edge-tts.
       </footer>
     </div>
   )
