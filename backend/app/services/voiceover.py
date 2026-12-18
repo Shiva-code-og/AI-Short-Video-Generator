@@ -8,7 +8,7 @@ import edge_tts
 from edge_tts.exceptions import EdgeTTSException
 
 from app.models import Voice
-from app.services.captions import SpokenWord, plan_captions, save_captions
+from app.services.captions import SpokenWord, save_timing
 
 TIMEOUT_SECONDS = 60
 ATTEMPTS = 3
@@ -49,7 +49,7 @@ async def create_voiceover(narration: str, voice_id: str, audio: Path, captions:
                         "The voiceover service did not respond. Please try again."
                     ) from error
                 await asyncio.sleep(RETRY_DELAY_SECONDS)
-        save_captions(plan_captions(narration, words), captions)
+        save_timing(narration, words, captions)
         partial.replace(audio)
     finally:
         partial.unlink(missing_ok=True)

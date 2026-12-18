@@ -30,10 +30,14 @@ class SpokenWord:
 class Caption:
     text: str
     start: float
+    # When each word of `text` (split at spaces) is spoken, for highlighting it.
+    word_starts: tuple[float, ...] = ()
 
 
-def plan_captions(narration: str, words: list[SpokenWord]) -> list[Caption]:
-    """Give each short phrase the time its first word is spoken."""
+def plan_captions(
+    narration: str, words: list[SpokenWord], max_characters: int = MAX_CHARACTERS
+) -> list[Caption]:
+    """Split the narration into short phrases, and time each word in them to the voice."""
     narration = " ".join(narration.split())
 
     # The voice service leaves out punctuation, so find each word's place in the narration.
@@ -48,22 +52,29 @@ def plan_captions(narration: str, words: list[SpokenWord]) -> list[Caption]:
     captions = []
     position = 0
     start = 0.0
-    for phrase in _split_into_phrases(narration):
-        begin = narration.index(phrase, position)
-        position = begin + len(phrase)
-        start = next((time for place, time in places if begin <= place < position), start)
-        captions.append(Caption(text=phrase, start=start))
+    for phrase in _split_into_phrases(narration, max_characters):
+        word_starts = []
+        for token in phrase.split(" "):
+            begin = narration.index(token, position)
+            position = begin + len(token)
+            # A word the voice service did not report keeps the previous word's time.
+            start = next(
+                (time for place, time in places if begin <= place < position), start
+            )
+            word_starts.append(start)
+        captions.append(Caption(phrase, word_starts[0], tuple(word_starts)))
     return captions
 
 
-def _split_into_clauses(text: str) -> list[str]:
+def _split_into_clauses(text: str, max_characters: int = MAX_CHARACTERS) -> list[str]:
     """Split at sentence ends, and at commas unless that leaves a very short piece."""
     clauses = []
     for sentence in re.split(r"(?<=[.?!])\s+", text):
         parts = re.split(r"(?<=[,;:])\s+", sentence)
         joined = [parts[0]]
         for part in parts[1:]:
-            if min(len(joined[-1]), len(part)) < MIN_CLAUSE_CHARACTERS:
+            short = min(len(joined[-1]), len(part)) < min(MIN_CLAUSE_CHARACTERS, max_characters // 2)
+            if short:
                 joined[-1] += f" {part}"
             else:
                 joined.append(part)
@@ -71,12 +82,12 @@ def _split_into_clauses(text: str) -> list[str]:
     return clauses
 
 
-def _split_into_phrases(text: str) -> list[str]:
+def _split_into_phrases(text: str, max_characters: int = MAX_CHARACTERS) -> list[str]:
     phrases = []
-    for clause in _split_into_clauses(text):
-        count = math.ceil(len(clause) / MAX_CHARACTERS)
+    for clause in _split_into_clauses(text, max_characters):
+        count = math.ceil(len(clause) / max_characters)
         # Use the narrowest width that still fits, so no phrase is left with a single word.
-        for width in range(max(1, len(clause) // count), MAX_CHARACTERS + 1):
+        for width in range(max(1, len(clause) // count), max_characters + 1):
             lines = textwrap.wrap(
                 clause, width, break_long_words=False, break_on_hyphens=False
             )
@@ -86,26 +97,38 @@ def _split_into_phrases(text: str) -> list[str]:
     return phrases
 
 
-def save_captions(captions: list[Caption], path: Path) -> None:
-    path.write_text(json.dumps([asdict(caption) for caption in captions]), encoding="utf-8")
+def save_timing(narration: str, words: list[SpokenWord], path: Path) -> None:
+    """Keep the narration and its word times. Phrases are planned later, for the video's shape."""
+    data = {"narration": narration, "words": [asdict(word) for word in words]}
+    path.write_text(json.dumps(data), encoding="utf-8")
 
 
-def load_captions(path: Path) -> list[Caption]:
-    return [Caption(**item) for item in json.loads(path.read_text(encoding="utf-8"))]
+def load_captions(path: Path, max_characters: int = MAX_CHARACTERS) -> list[Caption]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, list):  # files from before word timing was kept
+        return [Caption(item["text"], item["start"]) for item in data]
+    words = [SpokenWord(**word) for word in data["words"]]
+    return plan_captions(data["narration"], words, max_characters)
 
 
 class CaptionPainter:
-    """Draws the right caption on each frame. Every caption is prepared once and reused."""
+    """Draws the right caption on each frame, lighting up each word as it is spoken.
+
+    Every version of every caption is drawn once at the start and reused.
+    """
 
     def __init__(self, captions: list[Caption], video_size: tuple[int, int]):
-        self._starts = [caption.start for caption in captions]
-        self._pictures = [_draw_caption(caption.text, video_size) for caption in captions]
+        self._captions = captions
+        self._pictures = [_draw_caption_versions(caption, video_size) for caption in captions]
 
     def paint(self, frame: np.ndarray, time: float) -> np.ndarray:
-        current = [index for index, start in enumerate(self._starts) if start <= time]
+        current = [index for index, caption in enumerate(self._captions) if caption.start <= time]
         if not current:
             return frame
-        picture, left, top = self._pictures[current[-1]]
+        caption = self._captions[current[-1]]
+        spoken = sum(1 for start in caption.word_starts if start <= time)
+        versions, left, top = self._pictures[current[-1]]
+        picture = versions[max(0, spoken - 1)] if caption.word_starts else versions[0]
         image = Image.fromarray(frame)
         image.paste(picture, (left, top), picture)
         return np.asarray(image)
@@ -155,28 +178,45 @@ def _draw_title(text: str, video_size: tuple[int, int]) -> tuple[Image.Image, in
     return picture, left, top
 
 
-def _draw_caption(text: str, video_size: tuple[int, int]) -> tuple[Image.Image, int, int]:
-    """White text with a dark outline, which is readable on any picture."""
+HIGHLIGHT = (255, 178, 36, 255)  # the app's amber, for the word being spoken
+
+
+def _draw_caption_versions(
+    caption: Caption, video_size: tuple[int, int]
+) -> tuple[list[Image.Image], int, int]:
+    """The caption drawn once per word, with that word highlighted (or once, plain)."""
     video_width, video_height = video_size
+    tokens = caption.text.split(" ")
     size = FONT_SIZE
     while True:
         font = ImageFont.truetype(FONT_FILE, size)
         font.set_variation_by_name("Bold")
-        left, top, right, bottom = font.getbbox(text, stroke_width=OUTLINE)
-        if right - left <= video_width * 0.9 or size <= 16:
+        space = font.getlength(" ")
+        widths = [font.getlength(token) for token in tokens]
+        total = sum(widths) + space * (len(tokens) - 1) + 2 * OUTLINE
+        if total <= video_width * 0.9 or size <= 16:
             break
         size -= 2
 
-    # Measure from the font itself, so captions stay on the same line whatever their letters.
     ascent, descent = font.getmetrics()
     height = ascent + descent + 2 * OUTLINE
-    picture = Image.new("RGBA", (math.ceil(right - left), height))
-    ImageDraw.Draw(picture).text(
-        (-left, OUTLINE),
-        text,
-        font=font,
-        fill="white",
-        stroke_width=OUTLINE,
-        stroke_fill=(15, 15, 18, 255),
-    )
-    return picture, (video_width - picture.width) // 2, video_height - BOTTOM_MARGIN - height
+    highlights = range(len(tokens)) if caption.word_starts else [None]
+    versions = []
+    for highlighted in highlights:
+        picture = Image.new("RGBA", (math.ceil(total), height))
+        draw = ImageDraw.Draw(picture)
+        x = OUTLINE
+        for index, (token, width) in enumerate(zip(tokens, widths)):
+            draw.text(
+                (x, OUTLINE),
+                token,
+                font=font,
+                fill=HIGHLIGHT if index == highlighted else "white",
+                stroke_width=OUTLINE,
+                stroke_fill=(15, 15, 18, 255),
+            )
+            x += width + space
+        versions.append(picture)
+    bottom_margin = BOTTOM_MARGIN if video_width >= video_height else int(video_height * 0.2)
+    top = video_height - bottom_margin - height
+    return versions, (video_width - versions[0].width) // 2, top

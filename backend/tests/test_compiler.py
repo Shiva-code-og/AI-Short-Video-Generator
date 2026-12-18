@@ -5,7 +5,7 @@ import pytest
 from PIL import Image
 
 from app.services.assets import SceneAssets
-from app.services.captions import Caption, save_captions
+from app.services.captions import SpokenWord, save_timing
 from app.services.compiler import VideoError, compile_video
 
 
@@ -18,7 +18,7 @@ def make_scene(folder, number, seconds, size, color):
     )
     Image.new("RGB", size, color).save(image)
     scene = SceneAssets(scene_number=number, audio=audio, image=image)
-    save_captions([Caption(f"Scene {number}", 0.1)], scene.captions)
+    save_timing(f"Scene {number}", [SpokenWord("Scene", 0.1)], scene.captions)
     return scene
 
 

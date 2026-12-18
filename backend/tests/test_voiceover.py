@@ -33,7 +33,7 @@ def test_saves_the_mp3_and_timed_captions(monkeypatch, tmp_path):
     fake_edge_tts(monkeypatch)
     create(tmp_path)
     assert (tmp_path / "scene.mp3").read_bytes() == b"audio"
-    assert load_captions(tmp_path / "scene.json") == [Caption("Hello there.", 0.1)]
+    assert load_captions(tmp_path / "scene.json") == [Caption("Hello there.", 0.1, (0.1, 0.5))]
     assert len(list(tmp_path.iterdir())) == 2
 
 
