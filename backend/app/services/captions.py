@@ -17,6 +17,7 @@ MAX_CHARACTERS = 38
 MIN_CLAUSE_CHARACTERS = 12
 # Distance from the bottom of the video. Leaves room for the image service's credit.
 BOTTOM_MARGIN = 72
+TITLE_OUTLINE = 7
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,50 @@ class CaptionPainter:
         image = Image.fromarray(frame)
         image.paste(picture, (left, top), picture)
         return np.asarray(image)
+
+
+class TitlePainter:
+    """Fades a large title in and out over the start of the video."""
+
+    def __init__(self, text: str, video_size: tuple[int, int], seconds: float):
+        self._seconds = seconds
+        self._picture, self._left, self._top = _draw_title(text, video_size)
+        self._alpha = self._picture.getchannel("A")
+
+    def paint(self, frame: np.ndarray, time: float) -> np.ndarray:
+        if time >= self._seconds:
+            return frame
+        fade = min(1.0, time / 0.4, (self._seconds - time) / 0.6)
+        mask = self._alpha.point(lambda value: round(value * fade))
+        image = Image.fromarray(frame)
+        image.paste(self._picture, (self._left, self._top), mask)
+        return np.asarray(image)
+
+
+def _draw_title(text: str, video_size: tuple[int, int]) -> tuple[Image.Image, int, int]:
+    """Up to two lines of large text, centred a little above the middle."""
+    video_width, video_height = video_size
+    lines = textwrap.wrap(text, 26) [:2]
+    font = ImageFont.truetype(FONT_FILE, 84)
+    font.set_variation_by_name("Bold")
+    ascent, descent = font.getmetrics()
+    line_height = ascent + descent
+    widths = [font.getlength(line) + 2 * TITLE_OUTLINE for line in lines]
+    picture = Image.new("RGBA", (math.ceil(max(widths)), line_height * len(lines) + 2 * TITLE_OUTLINE))
+    draw = ImageDraw.Draw(picture)
+    for index, line in enumerate(lines):
+        draw.text(
+            (picture.width / 2, TITLE_OUTLINE + index * line_height),
+            line,
+            font=font,
+            anchor="ma",
+            fill="white",
+            stroke_width=TITLE_OUTLINE,
+            stroke_fill=(15, 15, 18, 255),
+        )
+    left = (video_width - picture.width) // 2
+    top = int(video_height * 0.42) - picture.height // 2
+    return picture, left, top
 
 
 def _draw_caption(text: str, video_size: tuple[int, int]) -> tuple[Image.Image, int, int]:

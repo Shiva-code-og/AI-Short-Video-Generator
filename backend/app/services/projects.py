@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.config import settings
-from app.models import Scene, SceneEdit, Stage, StoryboardRequest, VisualMode
+from app.models import MusicStyle, Scene, SceneEdit, Stage, StoryboardRequest, VisualMode
 from app.services.assets import (
     AssetError,
     SceneAssets,
@@ -26,6 +26,8 @@ from app.services.storyboard import StoryboardError, generate_storyboard
 
 logger = logging.getLogger(__name__)
 
+MUSIC_DIR = Path(__file__).resolve().parent.parent / "music"
+
 
 class ProjectBusyError(Exception):
     """The project cannot do this right now. The message is safe to show to the user."""
@@ -36,6 +38,8 @@ class Project:
     request: StoryboardRequest
     voice_id: str
     visual_mode: VisualMode = VisualMode.VIDEO
+    music: MusicStyle = MusicStyle.NONE
+    title: str = ""
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
     stage: Stage = Stage.SCRIPT
     error: str | None = None
@@ -63,7 +67,12 @@ class Project:
     def video_path(self) -> Path:
         """Named after the files it is made from, so an edited project needs a new video."""
         names = [name for files in self.assets() for name in (files.audio.name, files.image.name)]
+        names += [self.music, self.title]
         return settings.output_dir / self.id / f"video_{short_hash(*names)}.mp4"
+
+    def music_file(self) -> Path | None:
+        path = MUSIC_DIR / f"{self.music}.mp3"
+        return path if self.music is not MusicStyle.NONE and path.exists() else None
 
 
 _projects: dict[str, Project] = {}
@@ -74,9 +83,15 @@ def find_project(project_id: str) -> Project | None:
 
 
 def start_project(
-    request: StoryboardRequest, voice_id: str, visual_mode: VisualMode = VisualMode.VIDEO
+    request: StoryboardRequest,
+    voice_id: str,
+    visual_mode: VisualMode = VisualMode.VIDEO,
+    music: MusicStyle = MusicStyle.NONE,
+    title: str = "",
 ) -> Project:
-    project = Project(request=request, voice_id=voice_id, visual_mode=visual_mode)
+    project = Project(
+        request=request, voice_id=voice_id, visual_mode=visual_mode, music=music, title=title
+    )
     _projects[project.id] = project
     _start(project, _write_script_and_assets(project))
     return project
@@ -176,5 +191,7 @@ async def _create_assets_and_render(project: Project) -> None:
 
     video = project.video_path()
     if not video.exists():
-        await asyncio.to_thread(compile_video, project.assets(), video, report)
+        await asyncio.to_thread(
+            compile_video, project.assets(), video, report, project.music_file(), project.title
+        )
     project.stage = Stage.REVIEW

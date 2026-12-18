@@ -5,12 +5,21 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
-from moviepy import AudioFileClip, VideoClip, VideoFileClip, concatenate_videoclips, vfx
+from moviepy import (
+    AudioFileClip,
+    CompositeAudioClip,
+    VideoClip,
+    VideoFileClip,
+    afx,
+    concatenate_videoclips,
+    vfx,
+)
+from moviepy.audio.AudioClip import AudioArrayClip
 from PIL import Image, ImageOps
 from proglog import ProgressBarLogger
 
 from app.services.assets import SceneAssets
-from app.services.captions import CaptionPainter, load_captions
+from app.services.captions import CaptionPainter, TitlePainter, load_captions
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +32,13 @@ ZOOM = 0.08  # how much closer the camera gets during a scene
 # memory. These settings let a video render on a small server with 512 MB.
 ENCODER_PRESET = "veryfast"
 ENCODER_THREADS = 2
+
+# Background music sits well under the voice. A soft whoosh marks each scene change.
+MUSIC_VOLUME = 0.16
+WHOOSH_VOLUME = 0.35
+WHOOSH_SECONDS = 0.7
+TITLE_SECONDS = 3.0
+AUDIO_FPS = 44_100
 
 
 class VideoError(Exception):
@@ -46,8 +62,13 @@ def compile_video(
     scenes: list[SceneAssets],
     destination: Path,
     on_progress: Callable[[int], None] = lambda percent: None,
+    music: Path | None = None,
+    title: str = "",
 ) -> None:
-    """Render the scenes in order. Each scene lasts exactly as long as its voiceover."""
+    """Render the scenes in order. Each scene lasts exactly as long as its voiceover.
+
+    Optional extras: background music under the voice, and a title over the opening.
+    """
     destination.parent.mkdir(parents=True, exist_ok=True)
     partial = destination.with_name(f"{destination.stem}.part.mp4")
     partial_audio = destination.with_name(f"{destination.stem}.part.m4a")
@@ -67,9 +88,13 @@ def compile_video(
             # Taken before captions are added, so old captions do not show in the transition.
             last_frame = clip.get_frame(clip.duration)
             painter = CaptionPainter(load_captions(scene.captions), SIZE)
-            clips.append(_with_captions(clip, painter).with_audio(voice))
+            clips.append(_with_painter(clip, painter).with_audio(voice))
 
-        video = concatenate_videoclips(clips).with_effects([vfx.FadeOut(TRANSITION_SECONDS)])
+        video = concatenate_videoclips(clips)
+        if title:
+            video = _with_painter(video, TitlePainter(title, SIZE, TITLE_SECONDS))
+        video = _with_sound(video, [clip.duration for clip in clips], music, opened)
+        video = video.with_effects([vfx.FadeOut(TRANSITION_SECONDS)])
         video.write_videofile(
             str(partial),
             fps=FPS,
@@ -94,8 +119,45 @@ def compile_video(
         partial_audio.unlink(missing_ok=True)
 
 
-def _with_captions(clip: VideoClip, painter: CaptionPainter) -> VideoClip:
+def _with_painter(clip: VideoClip, painter: CaptionPainter | TitlePainter) -> VideoClip:
     return clip.transform(lambda get_frame, time: painter.paint(get_frame(time), time))
+
+
+def _with_sound(
+    video: VideoClip, scene_lengths: list[float], music: Path | None, opened: list
+) -> VideoClip:
+    """Add a whoosh at each scene change, and quiet looping music, under the voices."""
+    layers = [video.audio]
+    start = 0.0
+    for length in scene_lengths[:-1]:
+        start += length
+        layers.append(_whoosh().with_start(max(0.0, start - WHOOSH_SECONDS / 2)))
+    if music is not None:
+        track = AudioFileClip(str(music))
+        opened.append(track)
+        layers.append(
+            track.with_effects(
+                [
+                    afx.AudioLoop(duration=video.duration),
+                    afx.MultiplyVolume(MUSIC_VOLUME),
+                    afx.AudioFadeIn(1.5),
+                    afx.AudioFadeOut(2.0),
+                ]
+            )
+        )
+    return video.with_audio(CompositeAudioClip(layers).with_duration(video.duration))
+
+
+def _whoosh() -> AudioArrayClip:
+    """A soft swoosh made from filtered noise that swells and fades."""
+    count = int(WHOOSH_SECONDS * AUDIO_FPS)
+    noise = np.random.default_rng(7).standard_normal(count)
+    # Smoothing the noise removes the hiss and leaves a soft rush of air.
+    smooth = np.convolve(noise, np.ones(40) / 40, mode="same")
+    swell = np.sin(np.linspace(0, np.pi, count)) ** 2
+    sound = smooth * swell
+    sound = sound / np.abs(sound).max() * WHOOSH_VOLUME
+    return AudioArrayClip(np.column_stack([sound, sound]), fps=AUDIO_FPS)
 
 
 def _moving_clip(

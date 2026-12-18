@@ -2,6 +2,13 @@ import { useState } from 'react'
 
 const SCENE_COUNTS = [3, 4, 5]
 
+const MUSIC_STYLES = [
+  { value: 'epic', label: 'Epic' },
+  { value: 'calm', label: 'Calm' },
+  { value: 'upbeat', label: 'Upbeat' },
+  { value: 'none', label: 'No music' },
+]
+
 const VISUAL_MODES = [
   { value: 'video', label: 'Video clips', detail: 'Real motion. Free, a few clips a day.' },
   { value: 'images', label: 'Pictures', detail: 'Still images with a slow zoom. Slower to make.' },
@@ -12,6 +19,8 @@ export default function TopicForm({ voices, busy, onSubmit }) {
   const [sceneCount, setSceneCount] = useState(3)
   const [voiceId, setVoiceId] = useState('')
   const [visualMode, setVisualMode] = useState('video')
+  const [music, setMusic] = useState('epic')
+  const [title, setTitle] = useState('')
   const [sending, setSending] = useState(false)
 
   const ready = topic.trim().length >= 3 && voices.length > 0
@@ -24,6 +33,8 @@ export default function TopicForm({ voices, busy, onSubmit }) {
       scene_count: sceneCount,
       voice_id: voiceId || voices[0].id,
       visual_mode: visualMode,
+      music,
+      title: title.trim(),
     })
     setSending(false)
   }
@@ -109,6 +120,39 @@ export default function TopicForm({ voices, busy, onSubmit }) {
             </option>
           ))}
         </select>
+      </div>
+
+      <div>
+        <label htmlFor="music" className="mb-2 block font-semibold">
+          Background music
+        </label>
+        <select
+          id="music"
+          value={music}
+          onChange={(event) => setMusic(event.target.value)}
+          className="field"
+        >
+          {MUSIC_STYLES.map((style) => (
+            <option key={style.value} value={style.value}>
+              {style.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label htmlFor="title" className="mb-2 block font-semibold">
+          Title on screen <span className="font-normal text-soft">(optional)</span>
+        </label>
+        <input
+          id="title"
+          type="text"
+          maxLength={60}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="Shown over the first scene"
+          className="field"
+        />
       </div>
 
       <button type="submit" disabled={!ready || busy || sending} className="button-primary w-full">

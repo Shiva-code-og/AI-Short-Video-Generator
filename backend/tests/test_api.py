@@ -41,7 +41,7 @@ async def save_clip(prompt, seed, seconds, destination):
     destination.write_bytes(f"clip {prompt} #{seed} {seconds}s".encode())
 
 
-def save_video(scenes, destination, on_progress):
+def save_video(scenes, destination, on_progress, music=None, title=""):
     destination.parent.mkdir(parents=True, exist_ok=True)
     on_progress(100)
     destination.write_bytes(b"video")
@@ -267,3 +267,28 @@ def test_video_is_the_default_mode(client):
     response = client.post("/api/projects", json=project)
     assert response.json()["visual_mode"] == "video"
     wait_until_idle(client, response.json()["id"])
+
+
+def test_music_and_title_are_kept_and_change_the_video(client, monkeypatch, tmp_path):
+    rendered = []
+
+    def record(scenes, destination, on_progress, music=None, title=""):
+        rendered.append((music, title))
+        save_video(scenes, destination, on_progress)
+
+    track = tmp_path / "epic.mp3"
+    track.write_bytes(b"music")
+    monkeypatch.setattr(projects, "MUSIC_DIR", tmp_path)
+    monkeypatch.setattr(projects, "compile_video", record)
+    request = NEW_PROJECT | {"music": "epic", "title": "  Moon landing  "}
+    project = wait_until_idle(client, client.post("/api/projects", json=request).json()["id"])
+    assert (project["music"], project["title"]) == ("epic", "Moon landing")
+
+    client.post(f"/api/projects/{project['id']}/render")
+    wait_until_idle(client, project["id"])
+    assert rendered == [(track, "Moon landing")]
+
+
+@pytest.mark.parametrize("change", [{"music": "jazz"}, {"title": "x" * 61}])
+def test_bad_music_or_title_is_rejected(client, change):
+    assert client.post("/api/projects", json=NEW_PROJECT | change).status_code == 422

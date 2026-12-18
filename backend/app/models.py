@@ -14,6 +14,16 @@ class VisualMode(StrEnum):
     IMAGES = "images"  # still pictures with a slow zoom
 
 
+class MusicStyle(StrEnum):
+    NONE = "none"
+    EPIC = "epic"
+    CALM = "calm"
+    UPBEAT = "upbeat"
+
+
+VideoTitle = Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)]
+
+
 class StoryboardRequest(BaseModel):
     topic: Topic
     scene_count: int = Field(ge=3, le=5)
@@ -69,6 +79,8 @@ class ProjectView(BaseModel):
     topic: str
     voice_id: str
     visual_mode: VisualMode
+    music: MusicStyle
+    title: str
     scene_count: int
     stage: Stage
     busy: bool

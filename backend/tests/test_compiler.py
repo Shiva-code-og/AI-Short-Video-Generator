@@ -22,6 +22,42 @@ def make_scene(folder, number, seconds, size, color):
     return scene
 
 
+def test_music_whooshes_and_title_are_added(tmp_path):
+    scenes = [
+        make_scene(tmp_path, 1, 1.5, (1024, 576), "black"),
+        make_scene(tmp_path, 2, 1.5, (1024, 576), "black"),
+    ]
+    music = tmp_path / "music.mp3"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=1", "-af", "volume=8", str(music)],
+        check=True,
+    )
+    # Silent voices, so the music and whooshes are the only sound to measure.
+    for scene in scenes:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+             "-t", "1.5", str(scene.audio)],
+            check=True,
+        )
+    plain, extras = tmp_path / "plain.mp4", tmp_path / "extras.mp4"
+    compile_video(scenes, plain)
+    compile_video(scenes, extras, music=music, title="Hello moon")
+
+    assert float(probe(extras)["format"]["duration"]) == pytest.approx(3.0, abs=0.1)
+    assert sum(frame_color(extras, 1.0)) > sum(frame_color(plain, 1.0)) + 5
+    assert loudness(plain) > -60  # the whooshes between scenes
+    assert loudness(extras) > loudness(plain) + 3  # plus the music
+
+
+def loudness(path):
+    result = subprocess.run(
+        ["ffmpeg", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
+        capture_output=True, text=True,
+    )
+    line = next(l for l in result.stderr.splitlines() if "mean_volume" in l)
+    return float(line.split(":")[1].split()[0])
+
+
 def make_clip_scene(folder, number, seconds, clip_seconds, color):
     """A scene whose visual is a short video clip instead of a picture."""
     scene = make_scene(folder, number, seconds, (64, 36), color)
