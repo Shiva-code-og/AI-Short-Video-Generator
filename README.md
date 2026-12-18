@@ -2,7 +2,7 @@
 
 **Type a topic and get a short narrated video with captions.**
 
-The app writes the script, makes the pictures, records the voice and puts everything together as an MP4. You can review and change every scene before the video is made.
+The app writes the script, makes a short AI video clip (or picture) for each scene, records the voice and puts everything together as an MP4. You can review and change every scene before the video is made.
 
 **[Open the live app](https://ai-short-video-generator-ashy.vercel.app/)**
 
@@ -26,7 +26,7 @@ Made with this app. Click a picture to watch.
 
 ## How to use it
 
-1. Type a topic, then choose 3 to 5 scenes and a narrator voice.
+1. Type a topic, then choose 3 to 5 scenes, **Video clips** or **Pictures**, and a narrator voice.
 2. Click **Generate storyboard**.
 3. Read each scene. Change the narration or the picture description, or click **Try another picture**.
 4. Click **Render video**.
@@ -37,7 +37,7 @@ Made with this app. Click a picture to watch.
 ```mermaid
 flowchart LR
     A["Your topic"] --> B["Script<br/>Google Gemini"]
-    B --> C["Pictures<br/>Pollinations.ai"]
+    B --> C["Video clips<br/>LTX-Video on Hugging Face<br/>or pictures from Pollinations.ai"]
     B --> D["Voice and caption times<br/>edge-tts"]
     C --> E["You review and edit"]
     D --> E
@@ -54,8 +54,9 @@ flowchart LR
 
 ## Features
 
+- **Real motion for free:** each scene can be a short AI video clip made by LTX-Video on Hugging Face's free GPUs. Each clip is fitted to the exact length of its voiceover.
 - **Editable storyboard:** change any scene, even while pictures are still loading. Only the changed parts are made again.
-- **Try another picture:** not happy with a picture? Get a new version from the same description. Every version is kept, so you can click back to the best one.
+- **Try another clip or picture:** not happy with one? Get a new version from the same description. Every version is kept, so you can click back to the best one.
 - **Captions that follow the voice:** each phrase appears when the narrator starts saying it.
 - **Six narrator voices:** four American and two Indian.
 - **Live progress:** see which step is running. If something fails, you get a clear message and a **Try again** button.
@@ -70,6 +71,7 @@ flowchart LR
 | Frontend | React, Vite, Tailwind CSS |
 | Backend | Python, FastAPI, Uvicorn |
 | Script | Google Gemini API |
+| Video clips | LTX-Video (Lightricks), through the free Hugging Face demo and `gradio_client` |
 | Pictures | Pollinations.ai |
 | Voice | edge-tts |
 | Video | MoviePy, FFmpeg, Pillow |
@@ -107,6 +109,12 @@ Open `backend/.env` and add your key:
 
 ```
 GEMINI_API_KEY=your_key_here
+```
+
+For more free video clips a day, also add a free Hugging Face token (type **Read**) from [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens):
+
+```
+HF_TOKEN=your_token_here
 ```
 
 Start the server:
@@ -151,6 +159,7 @@ backend/
     config.py            settings from .env
     services/
       storyboard.py      writes the script with Gemini
+      clips.py           makes the video clips
       visuals.py         makes the pictures
       voiceover.py       makes the voice
       captions.py        times and draws the captions
@@ -169,10 +178,13 @@ docs/ARCHITECTURE.md     API and design decisions
 
 The backend runs on [Render](https://render.com) and the frontend on [Vercel](https://vercel.com). Both have free plans.
 
-1. **Render:** choose **New > Blueprint** and connect this repository. Enter your `GEMINI_API_KEY` when asked.
+1. **Render:** choose **New > Blueprint** and connect this repository. Enter your `GEMINI_API_KEY` when asked. Add `HF_TOKEN` under **Environment** for more free video clips.
 2. **Vercel:** put your Render address in `frontend/vercel.json`. Then import the repository and set **Root Directory** to `frontend`. No environment variables are needed.
 
 ## Known limits
+
+- **Free video clips are limited.** Hugging Face gives a few minutes of free GPU time a day (more with a free `HF_TOKEN`), which is roughly one or two videos. When it runs out, the app says so: try again the next day or choose **Pictures**.
+- **AI video gets some details wrong,** such as flags, text and hands. Review every clip, and use **Try another clip** or reword the description.
 
 - **Pictures are slow.** Pollinations allows one free picture every 45 seconds per network. The app waits and retries by itself.
 - **Picture quality varies.** The free model is weak at hands, faces and small animals, and adds a small watermark. Editing the visual prompt usually helps.
@@ -182,4 +194,4 @@ The backend runs on [Render](https://render.com) and the frontend on [Vercel](ht
 
 ## Credits
 
-Captions use the [Instrument Sans](https://github.com/Instrument/instrument-sans) font, under the SIL Open Font License.
+Video clips are made with [LTX-Video](https://huggingface.co/spaces/Lightricks/ltx-video-distilled) by Lightricks. Captions use the [Instrument Sans](https://github.com/Instrument/instrument-sans) font, under the SIL Open Font License.

@@ -9,6 +9,7 @@ flowchart LR
     UI["React + Vite + Tailwind"] -->|REST, polling| API["FastAPI"]
     API --> S["Storyboard service"] --> G["Gemini API"]
     API --> V["Voiceover service"] --> E["edge-tts"]
+    API --> K["Clips service"] --> L["LTX-Video on Hugging Face"]
     API --> I["Visuals service"] --> P["Pollinations.ai"]
     API --> C["Video compiler"] --> M["MoviePy + FFmpeg"]
     V & I --> D[("media folder")]
@@ -56,6 +57,8 @@ A project is in one of four stages: `script`, `assets`, `review` or `render`. If
 | Voiceovers are made in parallel | edge-tts has no such limit, so all scenes finish in seconds |
 | Transitions blend in the previous scene's last frame | Each scene stays exactly as long as its audio, and voices never overlap |
 | Captions use the word times that edge-tts sends with the audio | Each phrase appears exactly when it is spoken, with no extra speech recognition |
+| Video clips come from a free Hugging Face demo | Real motion at no cost. Paid video APIs and Gemini's video models are not on free plans |
+| In video mode, voices are made before clips | Each clip is requested at its voiceover's length, then the video step fits it exactly |
 | Still images get a slow zoom | Adds movement, so the result feels like a video and not a slideshow |
 | Visuals come from Pollinations, not Pexels | Pexels has paused new API keys (checked December 2026) |
 | Gemini models are a configurable list | `gemini-2.5-flash` was retired on 1 December 2026, and Google routes its requests to `gemini-3.5-flash-lite`. A different model, `gemini-3.6-flash`, is the backup when that one is busy |
