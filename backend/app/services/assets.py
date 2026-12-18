@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import logging
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,8 +46,10 @@ def short_hash(*parts: str) -> str:
 def image_path(
     project_id: str, scene: Scene, seed: int, mode: VisualMode, shape: Shape = Shape.LANDSCAPE
 ) -> Path:
-    suffix = ".mp4" if mode is VisualMode.VIDEO else ".jpg"
+    suffix = ".mp4" if mode.is_video else ".jpg"
     parts = [scene.visual_prompt, str(seed)] + ([shape] if shape is Shape.PORTRAIT else [])
+    if mode is VisualMode.VIDEO_BEST:
+        parts.append(mode)
     name = f"scene_{scene.scene_number}_{short_hash(*parts)}{suffix}"
     return settings.visuals_dir / project_id / name
 
@@ -75,7 +78,7 @@ def plan_assets(
 def _visual_path(project_id: str, scene: Scene, mode: VisualMode, shape: Shape) -> Path:
     """In video mode, use the clip, or a picture made instead when no clip could be made."""
     path = image_path(project_id, scene, scene.image_seed, mode, shape)
-    if mode is VisualMode.VIDEO and not path.exists():
+    if mode.is_video and not path.exists():
         fallback = image_path(project_id, scene, scene.image_seed, VisualMode.IMAGES, shape)
         if fallback.exists():
             return fallback
@@ -128,6 +131,10 @@ async def generate_assets(
             if not files.image.exists():
                 # The narration may have been edited since the voices were made.
                 await make_audio(index)
+                picture = image_path(
+                    project_id, scene, scene.image_seed, VisualMode.IMAGES, shape
+                )
+                start = await make_start_picture(scene, picture)
                 try:
                     seconds = await asyncio.to_thread(_seconds_of_audio, files.audio)
                     await create_clip(
@@ -136,19 +143,38 @@ async def generate_assets(
                         seconds,
                         files.image,
                         size=shape.clip_size,
+                        start_image=start,
                     )
                 except ClipError as clip_error:
-                    # No clip today, so make a picture instead and keep the video going.
+                    # No clip today, so use a picture instead and keep the video going.
                     logger.warning("Scene %s: %s", scene.scene_number, clip_error)
-                    picture = image_path(
-                        project_id, scene, scene.image_seed, VisualMode.IMAGES, shape
-                    )
                     try:
-                        await create_image(
-                            scene.visual_prompt, scene.image_seed, picture, size=shape.video_size
-                        )
+                        if start is not None:
+                            shutil.copyfile(start, picture)
+                        else:
+                            await create_image(
+                                scene.visual_prompt,
+                                scene.image_seed,
+                                picture,
+                                size=shape.video_size,
+                            )
                     except VisualError as error:
                         raise AssetError(f"Scene {scene.scene_number}: {clip_error}") from error
+
+    async def make_start_picture(scene: Scene, picture: Path) -> Path | None:
+        """In best mode, a picture for the video model to bring to life. None if it fails."""
+        if mode is not VisualMode.VIDEO_BEST:
+            return None
+        start = picture.with_name(f"{picture.stem}_start.jpg")
+        if not start.exists():
+            try:
+                await create_image(
+                    scene.visual_prompt, scene.image_seed, start, size=shape.video_size
+                )
+            except VisualError as error:
+                logger.warning("Scene %s: no start picture: %s", scene.scene_number, error)
+                return None
+        return start
 
     async def make_all_audio() -> None:
         results = await asyncio.gather(
@@ -157,7 +183,7 @@ async def generate_assets(
         _raise_first_error(results)
 
     while True:
-        if mode is VisualMode.VIDEO:
+        if mode.is_video:
             # Each clip is made as long as its voiceover, so the voices come first.
             await make_all_audio()
             await make_clips()

@@ -26,7 +26,7 @@ Made with this app. Click a picture to watch.
 
 ## How to use it
 
-1. Type a topic, then choose 3 to 5 scenes, **Video clips** or **Pictures**, a narrator voice, background music and an optional title.
+1. Type a topic, then choose 3 to 5 scenes, the visuals (**best clips**, **fast clips** or **pictures**), a voice, the format, background music and an optional title.
 2. Click **Generate storyboard**.
 3. Read each scene. Change the narration or the picture description, or click **Try another picture**.
 4. Click **Render video**.
@@ -54,16 +54,17 @@ flowchart LR
 
 ## Features
 
-- **Real motion for free:** each scene can be a short AI video clip made by LTX-Video on Hugging Face's free GPUs. Each clip is fitted to the exact length of its voiceover.
+- **Real motion for free:** each scene can be a short AI video clip. In **best** mode, a picture is brought to life by Wan 2.2; in **fast** mode, LTX-Video makes the clip straight from the text. Both run on Hugging Face's free GPUs, and each clip is fitted to the exact length of its voiceover.
+- **Landscape or vertical:** 16:9 for YouTube, or 9:16 for Reels, Shorts and TikTok.
 - **Editable storyboard:** change any scene, even while pictures are still loading. Only the changed parts are made again.
 - **Try another clip or picture:** not happy with one? Get a new version from the same description. Every version is kept, so you can click back to the best one.
 - **Background music and sound:** choose Epic, Calm or Upbeat music, which plays quietly under the voice, with a soft whoosh at each scene change. The tracks are original, made by `backend/scripts/make_music.py`.
 - **Title on screen:** an optional title fades in over the first scene.
-- **Captions that follow the voice:** each phrase appears when the narrator starts saying it.
+- **Captions that follow the voice:** each word lights up the moment it is spoken, like captions on short-form video apps.
 - **Six narrator voices:** four American and two Indian.
 - **Live progress:** see which step is running. If something fails, you get a clear message and a **Try again** button.
 - **Right length:** generated scripts are checked to fit 15 to 30 seconds. If you edit the text, the app shows the new estimated length.
-- **Standard output:** 1280×720, 24 FPS, H.264 video and AAC audio.
+- **Standard output:** 1280×720 or 720×1280, 24 FPS, H.264 video and AAC audio.
 - **Safe API key:** the key stays on the backend and never reaches the browser.
 
 ## Built with
@@ -73,7 +74,7 @@ flowchart LR
 | Frontend | React, Vite, Tailwind CSS |
 | Backend | Python, FastAPI, Uvicorn |
 | Script | Google Gemini API |
-| Video clips | LTX-Video (Lightricks), through the free Hugging Face demo and `gradio_client` |
+| Video clips | Wan 2.2 and LTX-Video, through free Hugging Face demos and `gradio_client` |
 | Pictures | Pollinations.ai |
 | Voice | edge-tts |
 | Video | MoviePy, FFmpeg, Pillow |

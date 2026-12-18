@@ -10,8 +10,13 @@ SceneText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 
 class VisualMode(StrEnum):
-    VIDEO = "video"  # short clips with real motion
+    VIDEO_BEST = "video_best"  # a picture first, then Wan 2.2 brings it to life
+    VIDEO = "video"  # short clips straight from text, faster
     IMAGES = "images"  # still pictures with a slow zoom
+
+    @property
+    def is_video(self) -> bool:
+        return self is not VisualMode.IMAGES
 
 
 class Shape(StrEnum):

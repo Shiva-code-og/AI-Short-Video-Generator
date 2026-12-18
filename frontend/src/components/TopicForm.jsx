@@ -15,15 +15,20 @@ const MUSIC_STYLES = [
 ]
 
 const VISUAL_MODES = [
-  { value: 'video', label: 'Video clips', detail: 'Real motion. Free, a few clips a day.' },
-  { value: 'images', label: 'Pictures', detail: 'Still images with a slow zoom. Slower to make.' },
+  {
+    value: 'video_best',
+    label: 'Video clips: best',
+    detail: 'A picture brought to life by Wan 2.2. About a minute a scene.',
+  },
+  { value: 'video', label: 'Video clips: fast', detail: 'Straight from text with LTX-Video.' },
+  { value: 'images', label: 'Pictures', detail: 'Still images with a slow zoom.' },
 ]
 
 export default function TopicForm({ voices, busy, onSubmit }) {
   const [topic, setTopic] = useState('')
   const [sceneCount, setSceneCount] = useState(3)
   const [voiceId, setVoiceId] = useState('')
-  const [visualMode, setVisualMode] = useState('video')
+  const [visualMode, setVisualMode] = useState('video_best')
   const [music, setMusic] = useState('epic')
   const [shape, setShape] = useState('landscape')
   const [title, setTitle] = useState('')

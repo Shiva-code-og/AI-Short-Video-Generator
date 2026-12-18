@@ -3,68 +3,104 @@ import asyncio
 import httpx
 import pytest
 from gradio_client.exceptions import AppError
+from PIL import Image
 
 from app.services import clips
-from app.services.clips import MAX_SECONDS, ClipError, create_clip
+from app.services.clips import LTX_SECONDS, WAN_SECONDS, ClipError, create_clip
 
 
 @pytest.fixture
-def service(monkeypatch, tmp_path):
-    """A fake LTX-Video demo: gives each outcome in turn and records the lengths asked for."""
-    source = tmp_path / "generated.mp4"
-    source.write_bytes(b"video")
+def models(monkeypatch, tmp_path):
+    """Fake Wan and LTX models: each gives its outcomes in turn and records its calls."""
+    made = tmp_path / "generated.mp4"
+    made.write_bytes(b"video")
+    outcomes = {"wan": [], "ltx": []}
     calls = []
 
-    def generate(prompt, seed, seconds, size):
-        calls.append(seconds)
-        outcome = calls_outcomes.pop(0)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return str(source)
+    def fake(name):
+        def generate(prompt, seed, seconds, extra):
+            calls.append((name, seconds))
+            outcome = outcomes[name].pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return str(made)
 
-    calls_outcomes = []
-    monkeypatch.setattr(clips, "_generate", generate)
-    return calls, calls_outcomes
+        return generate
+
+    monkeypatch.setattr(clips, "_wan", fake("wan"))
+    monkeypatch.setattr(clips, "_ltx", fake("ltx"))
+    return outcomes, calls
 
 
-def run(destination, seconds=5.0):
-    asyncio.run(create_clip("A rocket launch", 7, seconds, destination))
+@pytest.fixture
+def start(tmp_path):
+    path = tmp_path / "start.jpg"
+    Image.new("RGB", (64, 36), "navy").save(path)
+    return path
 
 
-def test_saves_the_clip(service, tmp_path):
-    calls, outcomes = service
-    outcomes.append("ok")
+def run(destination, seconds=5.0, start_image=None):
+    asyncio.run(create_clip("A rocket launch", 7, seconds, destination, start_image=start_image))
+
+
+def test_text_only_uses_ltx(models, tmp_path):
+    outcomes, calls = models
+    outcomes["ltx"].append("ok")
     run(tmp_path / "scene.mp4")
     assert (tmp_path / "scene.mp4").read_bytes() == b"video"
-    assert calls == [5.0]
+    assert calls == [("ltx", 5.0)]
 
 
-def test_length_is_kept_within_what_the_model_allows(service, tmp_path):
-    calls, outcomes = service
-    outcomes.extend(["ok", "ok"])
+def test_with_a_start_picture_wan_goes_first(models, tmp_path, start):
+    outcomes, calls = models
+    outcomes["wan"].append("ok")
+    run(tmp_path / "scene.mp4", seconds=6.5, start_image=start)
+    assert calls == [("wan", WAN_SECONDS[1])]
+
+
+def test_ltx_is_the_backup_when_wan_keeps_failing(models, tmp_path, start):
+    outcomes, calls = models
+    outcomes["wan"].extend([AppError("Server error"), httpx.ConnectError("down")])
+    outcomes["ltx"].append("ok")
+    run(tmp_path / "scene.mp4", start_image=start)
+    assert [name for name, _ in calls] == ["wan", "wan", "ltx"]
+    assert (tmp_path / "scene.mp4").exists()
+
+
+def test_length_is_kept_within_what_each_model_allows(models, tmp_path):
+    outcomes, calls = models
+    outcomes["ltx"].extend(["ok", "ok"])
     run(tmp_path / "long.mp4", seconds=12)
     run(tmp_path / "short.mp4", seconds=0.5)
-    assert calls == [MAX_SECONDS, 2.0]
+    assert calls == [("ltx", LTX_SECONDS[1]), ("ltx", LTX_SECONDS[0])]
 
 
-def test_a_failed_attempt_is_tried_again(service, tmp_path):
-    calls, outcomes = service
-    outcomes.extend([httpx.ReadTimeout("slow"), "ok"])
-    run(tmp_path / "scene.mp4")
-    assert len(calls) == 2 and (tmp_path / "scene.mp4").exists()
-
-
-def test_used_up_allowance_gives_a_clear_message_at_once(service, tmp_path):
-    calls, outcomes = service
-    outcomes.append(AppError("You have exceeded your free GPU quota (60s requested vs. 12s left)."))
+def test_used_up_allowance_stops_at_once(models, tmp_path, start):
+    outcomes, calls = models
+    outcomes["wan"].append(AppError("You have exceeded your free GPU quota (60s requested)."))
     with pytest.raises(ClipError, match="daily limit"):
-        run(tmp_path / "scene.mp4")
-    assert len(calls) == 1 and not (tmp_path / "scene.mp4").exists()
+        run(tmp_path / "scene.mp4", start_image=start)
+    assert calls == [("wan", 5.0)]  # LTX shares the allowance, so it is not tried
+    assert not (tmp_path / "scene.mp4").exists()
 
 
-def test_service_down_gives_a_clear_message(service, tmp_path):
-    calls, outcomes = service
-    outcomes.extend([AppError("Server error"), httpx.ConnectError("down")])
+def test_everything_down_gives_a_clear_message(models, tmp_path):
+    outcomes, calls = models
+    outcomes["ltx"].extend([AppError("Server error"), httpx.ConnectError("down")])
     with pytest.raises(ClipError, match="did not respond"):
         run(tmp_path / "scene.mp4")
     assert list(tmp_path.glob("scene*")) == []
+
+
+def test_the_credit_strip_is_cut_from_the_start_picture(monkeypatch, tmp_path, start):
+    sizes = []
+
+    class FakeClient:
+        def predict(self, input_image, **options):
+            with Image.open(input_image["path"]) as image:
+                sizes.append(image.size)
+            return "clip.mp4", 1
+
+    monkeypatch.setattr(clips, "_client", lambda space: FakeClient())
+    assert clips._wan("A rocket", 7, 4.0, start) == "clip.mp4"
+    assert sizes == [(64, round(36 * (1 - clips.CREDIT_STRIP)))]

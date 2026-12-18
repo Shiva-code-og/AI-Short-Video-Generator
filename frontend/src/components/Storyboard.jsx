@@ -18,7 +18,7 @@ export default function Storyboard({
 }) {
   const { scenes, busy, stage } = project
   const creating = busy && stage === 'assets'
-  const video = project.visual_mode === 'video'
+  const video = project.visual_mode !== 'images'
   const noun = video ? 'clip' : 'picture'
   const locked = busy && stage === 'render'
   const complete = scenes.every((scene) => scene.audio_url && scene.image_url)
@@ -39,7 +39,7 @@ export default function Storyboard({
       <p className="max-w-prose text-soft">
         {creating
           ? video
-            ? 'Voices come first, then each clip is made on a free shared GPU, usually in under a minute. You can edit the scenes while you wait.'
+            ? 'Voices come first, then each clip is made on a free shared GPU, usually in about a minute. You can edit the scenes while you wait.'
             : 'Free pictures arrive one at a time and can take a minute or more each. You can edit the scenes while you wait.'
           : `Edit any text below. It saves when you click away, and only the parts you changed are made again. Not happy with a ${noun}? Try another one.`}
       </p>

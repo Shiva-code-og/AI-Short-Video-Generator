@@ -185,3 +185,24 @@ def test_each_shape_gets_its_own_files_at_its_own_size(made, clips, monkeypatch)
     )
     assert wide[0].image != tall[0].image
     assert sizes == [(1024, 576)] * 3 + [(576, 1024)] * 3
+
+
+def test_best_mode_animates_a_start_picture_and_falls_back_to_it(made, clips, monkeypatch):
+    starts = []
+    fake_clip = assets.create_clip
+
+    async def record(prompt, seed, seconds, destination, **options):
+        starts.append(options["start_image"])
+        if prompt == "Picture 2":
+            raise ClipError("daily limit is used up")
+        await fake_clip(prompt, seed, seconds, destination, **options)
+
+    monkeypatch.setattr(assets, "create_clip", record)
+    result = asyncio.run(
+        generate_assets("project", list(SCENES), VOICE, VisualMode.VIDEO_BEST)
+    )
+    assert all(start is not None and start.name.endswith("_start.jpg") for start in starts)
+    assert [r.image.suffix for r in result] == [".mp4", ".jpg", ".mp4"]
+    # The failed scene reuses its start picture instead of asking for another one.
+    assert made.count("Picture 2") == 1
+    assert result[1].image.read_bytes() == b"image"
