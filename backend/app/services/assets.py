@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,6 +13,9 @@ from app.models import Scene, VisualMode
 from app.services.clips import ClipError, create_clip
 from app.services.visuals import VisualError, create_image
 from app.services.voiceover import VoiceoverError, create_voiceover
+
+
+logger = logging.getLogger(__name__)
 
 
 class AssetError(Exception):
@@ -57,8 +61,18 @@ def plan_assets(
     return SceneAssets(
         scene_number=scene.scene_number,
         audio=settings.audio_dir / project_id / f"{name}_{audio_hash}.mp3",
-        image=image_path(project_id, scene, scene.image_seed, mode),
+        image=_visual_path(project_id, scene, mode),
     )
+
+
+def _visual_path(project_id: str, scene: Scene, mode: VisualMode) -> Path:
+    """In video mode, use the clip, or a picture made instead when no clip could be made."""
+    path = image_path(project_id, scene, scene.image_seed, mode)
+    if mode is VisualMode.VIDEO and not path.exists():
+        fallback = image_path(project_id, scene, scene.image_seed, VisualMode.IMAGES)
+        if fallback.exists():
+            return fallback
+    return path
 
 
 async def generate_assets(
@@ -107,8 +121,16 @@ async def generate_assets(
                 try:
                     seconds = await asyncio.to_thread(_seconds_of_audio, files.audio)
                     await create_clip(scene.visual_prompt, scene.image_seed, seconds, files.image)
-                except ClipError as error:
-                    raise AssetError(f"Scene {scene.scene_number}: {error}") from error
+                except ClipError as clip_error:
+                    # No clip today, so make a picture instead and keep the video going.
+                    logger.warning("Scene %s: %s", scene.scene_number, clip_error)
+                    picture = image_path(
+                        project_id, scene, scene.image_seed, VisualMode.IMAGES
+                    )
+                    try:
+                        await create_image(scene.visual_prompt, scene.image_seed, picture)
+                    except VisualError as error:
+                        raise AssetError(f"Scene {scene.scene_number}: {clip_error}") from error
 
     async def make_all_audio() -> None:
         results = await asyncio.gather(

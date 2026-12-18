@@ -183,7 +183,7 @@ The backend runs on [Render](https://render.com) and the frontend on [Vercel](ht
 
 ## Known limits
 
-- **Free video clips are limited.** Hugging Face gives a few minutes of free GPU time a day (more with a free `HF_TOKEN`), which is roughly one or two videos. When it runs out, the app says so: try again the next day or choose **Pictures**.
+- **Free video clips are limited.** Hugging Face gives a few minutes of free GPU time a day (more with a free `HF_TOKEN`), which is roughly one or two videos. When it runs out, the app makes a free picture for that scene instead, so the video still gets finished. **Try another clip** works again the next day.
 - **AI video gets some details wrong,** such as flags, text and hands. Review every clip, and use **Try another clip** or reword the description.
 
 - **Pictures are slow.** Pollinations allows one free picture every 45 seconds per network. The app waits and retries by itself.

@@ -128,11 +128,29 @@ def test_video_mode_makes_voices_first_then_clips_of_that_length(made, clips):
     assert made == ["Line 1", "Line 2", "Line 3"]
 
 
-def test_video_mode_reports_which_clip_failed(made, clips, monkeypatch):
-    async def fails(*args):
+def test_video_mode_uses_a_picture_when_no_clip_can_be_made(made, clips, monkeypatch):
+    async def fails(prompt, *args):
+        if prompt == "Picture 2":
+            raise ClipError("daily limit is used up")
+        await clips_service(prompt, *args)
+
+    clips_service = assets.create_clip
+    monkeypatch.setattr(assets, "create_clip", fails)
+    result = asyncio.run(generate_assets("project", list(SCENES), VOICE, VisualMode.VIDEO))
+    assert [r.image.suffix for r in result] == [".mp4", ".jpg", ".mp4"]
+    assert all(r.complete for r in result)
+    assert "Picture 2" in made
+
+
+def test_video_mode_reports_the_scene_when_both_fail(made, clips, monkeypatch):
+    async def clip_fails(*args):
         raise ClipError("daily limit is used up")
 
-    monkeypatch.setattr(assets, "create_clip", fails)
+    async def picture_fails(*args):
+        raise VisualError("too busy")
+
+    monkeypatch.setattr(assets, "create_clip", clip_fails)
+    monkeypatch.setattr(assets, "create_image", picture_fails)
     with pytest.raises(AssetError, match="Scene 1: daily limit"):
         asyncio.run(generate_assets("project", list(SCENES), VOICE, VisualMode.VIDEO))
 
