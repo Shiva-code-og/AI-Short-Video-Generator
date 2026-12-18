@@ -179,7 +179,7 @@ def _moving_clip(
     """A clip fitted to the screen and lasting exactly `duration`, plus its own sound if any.
 
     A clip long enough is trimmed, keeping its natural speed and sound. A shorter one is
-    slowed down to fit, and its sound is left out because slowing it would distort it.
+    slowed down to fit, while its sound plays at normal speed, since slowed sound distorts.
     """
     width, height = size
     scale = max(width / source.w, height / source.h)
@@ -191,7 +191,7 @@ def _moving_clip(
         sound = timed.audio
     else:
         timed = fitted.without_audio().with_effects([vfx.MultiplySpeed(final_duration=duration)])
-        sound = None
+        sound = source.audio
     transition = min(TRANSITION_SECONDS, duration / 2)
     last_time = duration - 1 / FPS
 

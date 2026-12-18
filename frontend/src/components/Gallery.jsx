@@ -9,7 +9,7 @@ export default function Gallery() {
       {samples.length === 0 ? (
         <p className="mt-2 text-soft">Videos made with this app will appear here.</p>
       ) : (
-        <ul className="mt-6 grid gap-6 md:grid-cols-3">
+        <ul className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {samples.map((sample) => (
             <li key={sample.video}>
               <video

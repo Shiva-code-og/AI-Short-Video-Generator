@@ -12,7 +12,10 @@ export function useProject() {
 
   // After a page refresh, carry on with the same project.
   useEffect(() => {
-    const id = sessionStorage.getItem(STORAGE_KEY)
+    // A link like ?project=<id> opens that project; otherwise carry on with this tab's one.
+    const linked = new URLSearchParams(window.location.search).get('project')
+    if (linked) sessionStorage.setItem(STORAGE_KEY, linked)
+    const id = linked ?? sessionStorage.getItem(STORAGE_KEY)
     if (!id) return
     api.getProject(id).then(setProject, (error) => {
       if (error.status === 404) sessionStorage.removeItem(STORAGE_KEY)

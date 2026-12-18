@@ -170,3 +170,23 @@ def test_a_long_clip_is_trimmed_and_its_own_sound_kept(tmp_path):
     compile_video([SceneAssets(scene_number=1, audio=scene.audio, image=clip)], output)
     assert float(probe(output)["format"]["duration"]) == pytest.approx(1.5, abs=0.1)
     assert loudness(output) > -40  # the clip's own sound, under a silent voice
+
+
+def test_a_short_clip_is_slowed_but_keeps_its_sound(tmp_path):
+    scene = make_scene(tmp_path, 1, 3.0, (64, 36), "black")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
+         "-t", "3", str(scene.audio)],
+        check=True,
+    )
+    clip = tmp_path / "short.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=1280x720:r=24:d=1.5",
+         "-f", "lavfi", "-i", "sine=frequency=300:duration=1.5", "-af", "volume=8", "-shortest",
+         str(clip)],
+        check=True,
+    )
+    output = tmp_path / "out.mp4"
+    compile_video([SceneAssets(scene_number=1, audio=scene.audio, image=clip)], output)
+    assert float(probe(output)["format"]["duration"]) == pytest.approx(3.0, abs=0.1)
+    assert loudness(output) > -45

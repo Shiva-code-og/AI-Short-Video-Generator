@@ -1,6 +1,12 @@
 // Original videos made with this app. The files are in public/gallery.
 export const samples = [
   {
+    title: 'Chandrayaan-3',
+    description: "How India became the first country to land near the Moon's south pole. Clips from Google Veo, finished in this app.",
+    video: '/gallery/chandrayaan-3.mp4',
+    poster: '/gallery/chandrayaan-3.jpg',
+  },
+  {
     title: 'Why is the Sun hot?',
     description: 'How gravity and nuclear fusion heat the Sun, with no fire at all.',
     video: '/gallery/why-is-the-sun-hot.mp4',
