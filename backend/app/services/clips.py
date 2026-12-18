@@ -18,7 +18,6 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 SPACE = "Lightricks/ltx-video-distilled"
-WIDTH, HEIGHT = 1024, 576  # 16:9, and both are multiples of 32 as the model requires
 MIN_SECONDS, MAX_SECONDS = 2.0, 8.5
 TIMEOUT_SECONDS = 300
 ATTEMPTS = 2
@@ -31,13 +30,19 @@ class ClipError(Exception):
     """A clip could not be made. The message is safe to show to the user."""
 
 
-async def create_clip(visual_prompt: str, seed: int, seconds: float, destination: Path) -> None:
+async def create_clip(
+    visual_prompt: str,
+    seed: int,
+    seconds: float,
+    destination: Path,
+    size: tuple[int, int] = (1024, 576),
+) -> None:
     """Save one clip about `seconds` long. The video step fits it to the voice exactly."""
     seconds = round(min(max(seconds, MIN_SECONDS), MAX_SECONDS), 1)
     for attempt in range(1, ATTEMPTS + 1):
         try:
             result = await asyncio.wait_for(
-                asyncio.to_thread(_generate, visual_prompt, seed, seconds), TIMEOUT_SECONDS
+                asyncio.to_thread(_generate, visual_prompt, seed, seconds, size), TIMEOUT_SECONDS
             )
             break
         except AppError as error:
@@ -57,15 +62,15 @@ async def create_clip(visual_prompt: str, seed: int, seconds: float, destination
     partial.replace(destination)
 
 
-def _generate(visual_prompt: str, seed: int, seconds: float) -> str:
+def _generate(visual_prompt: str, seed: int, seconds: float, size: tuple[int, int]) -> str:
     client = Client(SPACE, token=settings.hf_token or None, verbose=False)
     video, _ = client.predict(
         prompt=visual_prompt,
         negative_prompt=NEGATIVE_PROMPT,
         input_image_filepath=None,
         input_video_filepath=None,
-        height_ui=HEIGHT,
-        width_ui=WIDTH,
+        height_ui=size[1],
+        width_ui=size[0],
         mode="text-to-video",
         duration_ui=seconds,
         ui_frames_to_use=9,

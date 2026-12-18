@@ -142,3 +142,11 @@ def test_damaged_file_gives_a_clear_error(tmp_path, broken):
     with pytest.raises(VideoError, match="could not be rendered"):
         compile_video([scene], output)
     assert list(output.parent.iterdir()) == []
+
+
+def test_portrait_videos_for_reels_and_shorts(tmp_path):
+    scene = make_clip_scene(tmp_path, 1, 1.5, 1.5, "red")
+    output = tmp_path / "portrait.mp4"
+    compile_video([scene], output, size=(720, 1280))
+    video = next(s for s in probe(output)["streams"] if s["codec_type"] == "video")
+    assert (video["width"], video["height"]) == (720, 1280)

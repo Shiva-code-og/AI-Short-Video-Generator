@@ -2,6 +2,11 @@ import { useState } from 'react'
 
 const SCENE_COUNTS = [3, 4, 5]
 
+const SHAPES = [
+  { value: 'landscape', label: 'Landscape 16:9', detail: 'YouTube and websites' },
+  { value: 'portrait', label: 'Vertical 9:16', detail: 'Reels, Shorts, TikTok' },
+]
+
 const MUSIC_STYLES = [
   { value: 'epic', label: 'Epic' },
   { value: 'calm', label: 'Calm' },
@@ -20,6 +25,7 @@ export default function TopicForm({ voices, busy, onSubmit }) {
   const [voiceId, setVoiceId] = useState('')
   const [visualMode, setVisualMode] = useState('video')
   const [music, setMusic] = useState('epic')
+  const [shape, setShape] = useState('landscape')
   const [title, setTitle] = useState('')
   const [sending, setSending] = useState(false)
 
@@ -34,6 +40,7 @@ export default function TopicForm({ voices, busy, onSubmit }) {
       voice_id: voiceId || voices[0].id,
       visual_mode: visualMode,
       music,
+      shape,
       title: title.trim(),
     })
     setSending(false)
@@ -121,6 +128,29 @@ export default function TopicForm({ voices, busy, onSubmit }) {
           ))}
         </select>
       </div>
+
+      <fieldset>
+        <legend className="mb-2 font-semibold">Format</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {SHAPES.map((option) => (
+            <label
+              key={option.value}
+              className="cursor-pointer rounded-lg border border-line bg-field p-3 has-checked:border-lamp has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-lamp"
+            >
+              <input
+                type="radio"
+                name="shape"
+                value={option.value}
+                checked={shape === option.value}
+                onChange={() => setShape(option.value)}
+                className="sr-only"
+              />
+              <span className="block font-semibold">{option.label}</span>
+              <span className="block text-sm text-soft">{option.detail}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <div>
         <label htmlFor="music" className="mb-2 block font-semibold">

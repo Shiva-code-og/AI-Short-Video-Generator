@@ -23,7 +23,11 @@ export default function VideoResult({ project }) {
         controls
         playsInline
         src={project.video_url}
-        className="aspect-video w-full rounded-2xl bg-black"
+        className={
+          project.shape === 'portrait'
+            ? 'mx-auto aspect-[9/16] max-h-[80vh] rounded-2xl bg-black'
+            : 'aspect-video w-full rounded-2xl bg-black'
+        }
       />
     </section>
   )

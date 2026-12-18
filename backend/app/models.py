@@ -14,6 +14,24 @@ class VisualMode(StrEnum):
     IMAGES = "images"  # still pictures with a slow zoom
 
 
+class Shape(StrEnum):
+    LANDSCAPE = "landscape"  # 16:9, for YouTube and the web
+    PORTRAIT = "portrait"  # 9:16, for Reels, Shorts and TikTok
+
+    @property
+    def video_size(self) -> tuple[int, int]:
+        return (1280, 720) if self is Shape.LANDSCAPE else (720, 1280)
+
+    @property
+    def clip_size(self) -> tuple[int, int]:
+        # The video model needs sides that are multiples of 32.
+        return (1024, 576) if self is Shape.LANDSCAPE else (576, 1024)
+
+    @property
+    def caption_characters(self) -> int:
+        return 38 if self is Shape.LANDSCAPE else 20
+
+
 class MusicStyle(StrEnum):
     NONE = "none"
     EPIC = "epic"
@@ -79,6 +97,7 @@ class ProjectView(BaseModel):
     topic: str
     voice_id: str
     visual_mode: VisualMode
+    shape: Shape
     music: MusicStyle
     title: str
     scene_count: int

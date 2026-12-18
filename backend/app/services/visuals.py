@@ -17,7 +17,6 @@ from PIL import Image
 logger = logging.getLogger(__name__)
 
 API_URL = "https://image.pollinations.ai/prompt/"
-IMAGE_SIZE = {"width": 1280, "height": 720}
 REQUEST_TIMEOUT_SECONDS = 60
 MAX_SECONDS_PER_IMAGE = 240
 DEFAULT_WAIT_SECONDS = 15
@@ -29,12 +28,14 @@ class VisualError(Exception):
     """An image could not be made. The message is safe to show to the user."""
 
 
-async def create_image(visual_prompt: str, seed: int, destination: Path) -> None:
+async def create_image(
+    visual_prompt: str, seed: int, destination: Path, size: tuple[int, int] = (1280, 720)
+) -> None:
     """Save one image. Different seeds give different images for similar prompts."""
     async with _one_request_at_a_time:
         deadline = time.monotonic() + MAX_SECONDS_PER_IMAGE
         while True:
-            content, wait_seconds = await asyncio.to_thread(_request_image, visual_prompt, seed)
+            content, wait_seconds = await asyncio.to_thread(_request_image, visual_prompt, seed, size)
             if content and _save_image(content, destination):
                 return
             if time.monotonic() + wait_seconds > deadline:
@@ -42,12 +43,14 @@ async def create_image(visual_prompt: str, seed: int, destination: Path) -> None
             await asyncio.sleep(wait_seconds)
 
 
-def _request_image(visual_prompt: str, seed: int) -> tuple[bytes | None, int]:
+def _request_image(
+    visual_prompt: str, seed: int, size: tuple[int, int]
+) -> tuple[bytes | None, int]:
     """Return the image bytes, or None and how many seconds to wait before retrying."""
     try:
         response = requests.get(
             API_URL + quote(visual_prompt, safe=""),
-            params={**IMAGE_SIZE, "seed": seed},
+            params={"width": size[0], "height": size[1], "seed": seed},
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
     except requests.RequestException as error:

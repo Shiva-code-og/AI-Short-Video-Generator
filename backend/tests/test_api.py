@@ -33,15 +33,15 @@ async def save_voice(narration, voice_id, audio, captions):
     audio.write_bytes(narration.encode())
 
 
-async def save_image(prompt, seed, destination):
+async def save_image(prompt, seed, destination, **options):
     destination.write_bytes(f"{prompt} #{seed}".encode())
 
 
-async def save_clip(prompt, seed, seconds, destination):
+async def save_clip(prompt, seed, seconds, destination, **options):
     destination.write_bytes(f"clip {prompt} #{seed} {seconds}s".encode())
 
 
-def save_video(scenes, destination, on_progress, music=None, title=""):
+def save_video(scenes, destination, on_progress, music=None, title="", size=(1280, 720)):
     destination.parent.mkdir(parents=True, exist_ok=True)
     on_progress(100)
     destination.write_bytes(b"video")
@@ -123,7 +123,7 @@ def test_script_failure_is_reported(client, monkeypatch):
 
 
 def test_asset_failure_can_be_retried(client, monkeypatch):
-    async def fails(*args):
+    async def fails(*args, **options):
         raise VisualError("too busy")
 
     with monkeypatch.context() as broken:
@@ -272,7 +272,7 @@ def test_video_is_the_default_mode(client):
 def test_music_and_title_are_kept_and_change_the_video(client, monkeypatch, tmp_path):
     rendered = []
 
-    def record(scenes, destination, on_progress, music=None, title=""):
+    def record(scenes, destination, on_progress, music=None, title="", size=(1280, 720)):
         rendered.append((music, title))
         save_video(scenes, destination, on_progress)
 
@@ -292,3 +292,19 @@ def test_music_and_title_are_kept_and_change_the_video(client, monkeypatch, tmp_
 @pytest.mark.parametrize("change", [{"music": "jazz"}, {"title": "x" * 61}])
 def test_bad_music_or_title_is_rejected(client, change):
     assert client.post("/api/projects", json=NEW_PROJECT | change).status_code == 422
+
+
+def test_portrait_shape_is_used_for_the_video(client, monkeypatch):
+    sizes = []
+
+    def record(scenes, destination, on_progress, music=None, title="", size=(1280, 720)):
+        sizes.append(size)
+        save_video(scenes, destination, on_progress)
+
+    monkeypatch.setattr(projects, "compile_video", record)
+    request = NEW_PROJECT | {"shape": "portrait"}
+    project = wait_until_idle(client, client.post("/api/projects", json=request).json()["id"])
+    assert project["shape"] == "portrait"
+    client.post(f"/api/projects/{project['id']}/render")
+    wait_until_idle(client, project["id"])
+    assert sizes == [(720, 1280)]

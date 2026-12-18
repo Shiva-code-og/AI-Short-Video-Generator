@@ -50,6 +50,7 @@ export default function Storyboard({
             key={scene.scene_number}
             scene={scene}
             video={video}
+            portrait={project.shape === 'portrait'}
             creating={creating}
             locked={locked}
             onSave={(changes) => onSaveScene(scene.scene_number, changes)}

@@ -9,7 +9,7 @@ from pathlib import Path
 from app.config import settings
 from moviepy import AudioFileClip
 
-from app.models import Scene, VisualMode
+from app.models import Scene, Shape, VisualMode
 from app.services.clips import ClipError, create_clip
 from app.services.visuals import VisualError, create_image
 from app.services.voiceover import VoiceoverError, create_voiceover
@@ -42,14 +42,21 @@ def short_hash(*parts: str) -> str:
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
-def image_path(project_id: str, scene: Scene, seed: int, mode: VisualMode) -> Path:
+def image_path(
+    project_id: str, scene: Scene, seed: int, mode: VisualMode, shape: Shape = Shape.LANDSCAPE
+) -> Path:
     suffix = ".mp4" if mode is VisualMode.VIDEO else ".jpg"
-    name = f"scene_{scene.scene_number}_{short_hash(scene.visual_prompt, str(seed))}{suffix}"
+    parts = [scene.visual_prompt, str(seed)] + ([shape] if shape is Shape.PORTRAIT else [])
+    name = f"scene_{scene.scene_number}_{short_hash(*parts)}{suffix}"
     return settings.visuals_dir / project_id / name
 
 
 def plan_assets(
-    project_id: str, scene: Scene, voice_id: str, mode: VisualMode = VisualMode.IMAGES
+    project_id: str,
+    scene: Scene,
+    voice_id: str,
+    mode: VisualMode = VisualMode.IMAGES,
+    shape: Shape = Shape.LANDSCAPE,
 ) -> SceneAssets:
     """Decide the file names for a scene.
 
@@ -61,15 +68,15 @@ def plan_assets(
     return SceneAssets(
         scene_number=scene.scene_number,
         audio=settings.audio_dir / project_id / f"{name}_{audio_hash}.mp3",
-        image=_visual_path(project_id, scene, mode),
+        image=_visual_path(project_id, scene, mode, shape),
     )
 
 
-def _visual_path(project_id: str, scene: Scene, mode: VisualMode) -> Path:
+def _visual_path(project_id: str, scene: Scene, mode: VisualMode, shape: Shape) -> Path:
     """In video mode, use the clip, or a picture made instead when no clip could be made."""
-    path = image_path(project_id, scene, scene.image_seed, mode)
+    path = image_path(project_id, scene, scene.image_seed, mode, shape)
     if mode is VisualMode.VIDEO and not path.exists():
-        fallback = image_path(project_id, scene, scene.image_seed, VisualMode.IMAGES)
+        fallback = image_path(project_id, scene, scene.image_seed, VisualMode.IMAGES, shape)
         if fallback.exists():
             return fallback
     return path
@@ -80,6 +87,7 @@ async def generate_assets(
     scenes: list[Scene],
     voice_id: str,
     mode: VisualMode = VisualMode.IMAGES,
+    shape: Shape = Shape.LANDSCAPE,
 ) -> list[SceneAssets]:
     """Create every missing file. Raises AssetError if one cannot be made.
 
@@ -92,7 +100,7 @@ async def generate_assets(
 
     async def make_audio(index: int) -> None:
         scene = scenes[index]
-        files = plan_assets(project_id, scene, voice_id, mode)
+        files = plan_assets(project_id, scene, voice_id, mode, shape)
         if not files.audio.exists():
             try:
                 await create_voiceover(
@@ -104,31 +112,41 @@ async def generate_assets(
     async def make_images() -> None:
         for index in range(len(scenes)):
             scene = scenes[index]
-            path = plan_assets(project_id, scene, voice_id, mode).image
+            path = plan_assets(project_id, scene, voice_id, mode, shape).image
             if not path.exists():
                 try:
-                    await create_image(scene.visual_prompt, scene.image_seed, path)
+                    await create_image(
+                        scene.visual_prompt, scene.image_seed, path, size=shape.video_size
+                    )
                 except VisualError as error:
                     raise AssetError(f"Scene {scene.scene_number}: {error}") from error
 
     async def make_clips() -> None:
         for index in range(len(scenes)):
             scene = scenes[index]
-            files = plan_assets(project_id, scene, voice_id, mode)
+            files = plan_assets(project_id, scene, voice_id, mode, shape)
             if not files.image.exists():
                 # The narration may have been edited since the voices were made.
                 await make_audio(index)
                 try:
                     seconds = await asyncio.to_thread(_seconds_of_audio, files.audio)
-                    await create_clip(scene.visual_prompt, scene.image_seed, seconds, files.image)
+                    await create_clip(
+                        scene.visual_prompt,
+                        scene.image_seed,
+                        seconds,
+                        files.image,
+                        size=shape.clip_size,
+                    )
                 except ClipError as clip_error:
                     # No clip today, so make a picture instead and keep the video going.
                     logger.warning("Scene %s: %s", scene.scene_number, clip_error)
                     picture = image_path(
-                        project_id, scene, scene.image_seed, VisualMode.IMAGES
+                        project_id, scene, scene.image_seed, VisualMode.IMAGES, shape
                     )
                     try:
-                        await create_image(scene.visual_prompt, scene.image_seed, picture)
+                        await create_image(
+                            scene.visual_prompt, scene.image_seed, picture, size=shape.video_size
+                        )
                     except VisualError as error:
                         raise AssetError(f"Scene {scene.scene_number}: {clip_error}") from error
 
@@ -149,7 +167,7 @@ async def generate_assets(
                 await asyncio.gather(make_images(), make_all_audio(), return_exceptions=True)
             )
 
-        plan = [plan_assets(project_id, scene, voice_id, mode) for scene in scenes]
+        plan = [plan_assets(project_id, scene, voice_id, mode, shape) for scene in scenes]
         if all(files.complete for files in plan):
             return plan
 

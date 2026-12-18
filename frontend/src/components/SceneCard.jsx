@@ -60,8 +60,17 @@ function PictureChoices({ scene, noun, locked, onChoose }) {
   )
 }
 
-export default function SceneCard({ scene, video, creating, locked, onSave, onNewPicture }) {
+export default function SceneCard({
+  scene,
+  video,
+  portrait,
+  creating,
+  locked,
+  onSave,
+  onNewPicture,
+}) {
   const number = scene.scene_number
+  const frame = portrait ? 'mx-auto aspect-[9/16] max-h-80' : 'aspect-video w-full'
   const noun = video ? 'clip' : 'picture'
 
   return (
@@ -76,11 +85,11 @@ export default function SceneCard({ scene, video, creating, locked, onSave, onNe
             key={scene.image_url}
             url={scene.image_url}
             description={scene.visual_prompt}
-            className="aspect-video w-full rounded-lg object-cover"
+            className={`${frame} rounded-lg object-cover`}
           />
         ) : (
           <div
-            className={`grid aspect-video w-full place-items-center rounded-lg bg-field text-soft ${creating ? 'animate-pulse' : ''}`}
+            className={`grid ${frame} place-items-center rounded-lg bg-field text-soft ${creating ? 'animate-pulse' : ''}`}
           >
             {creating ? `Waiting for ${noun}` : `New ${noun} needed`}
           </div>

@@ -12,7 +12,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.config import settings
-from app.models import MusicStyle, Scene, SceneEdit, Stage, StoryboardRequest, VisualMode
+from app.models import (
+    MusicStyle,
+    Scene,
+    SceneEdit,
+    Shape,
+    Stage,
+    StoryboardRequest,
+    VisualMode,
+)
 from app.services.assets import (
     AssetError,
     SceneAssets,
@@ -38,6 +46,7 @@ class Project:
     request: StoryboardRequest
     voice_id: str
     visual_mode: VisualMode = VisualMode.VIDEO
+    shape: Shape = Shape.LANDSCAPE
     music: MusicStyle = MusicStyle.NONE
     title: str = ""
     id: str = field(default_factory=lambda: uuid.uuid4().hex)
@@ -55,19 +64,22 @@ class Project:
 
     def assets(self) -> list[SceneAssets]:
         return [
-            plan_assets(self.id, scene, self.voice_id, self.visual_mode) for scene in self.scenes
+            plan_assets(self.id, scene, self.voice_id, self.visual_mode, self.shape)
+            for scene in self.scenes
         ]
 
     def picture_options(self, scene: Scene) -> list[tuple[int, Path]]:
         """Pictures already made for the scene's current visual prompt."""
         seeds = self.seeds_tried.get(scene.scene_number, [scene.image_seed])
-        paths = [(seed, image_path(self.id, scene, seed, self.visual_mode)) for seed in seeds]
+        paths = [
+            (seed, image_path(self.id, scene, seed, self.visual_mode, self.shape)) for seed in seeds
+        ]
         return [(seed, path) for seed, path in paths if path.exists()]
 
     def video_path(self) -> Path:
         """Named after the files it is made from, so an edited project needs a new video."""
         names = [name for files in self.assets() for name in (files.audio.name, files.image.name)]
-        names += [self.music, self.title]
+        names += [self.music, self.title, self.shape]
         return settings.output_dir / self.id / f"video_{short_hash(*names)}.mp4"
 
     def music_file(self) -> Path | None:
@@ -88,9 +100,15 @@ def start_project(
     visual_mode: VisualMode = VisualMode.VIDEO,
     music: MusicStyle = MusicStyle.NONE,
     title: str = "",
+    shape: Shape = Shape.LANDSCAPE,
 ) -> Project:
     project = Project(
-        request=request, voice_id=voice_id, visual_mode=visual_mode, music=music, title=title
+        request=request,
+        voice_id=voice_id,
+        visual_mode=visual_mode,
+        music=music,
+        title=title,
+        shape=shape,
     )
     _projects[project.id] = project
     _start(project, _write_script_and_assets(project))
@@ -177,7 +195,9 @@ async def _write_script_and_assets(project: Project) -> None:
 
 async def _create_assets(project: Project) -> None:
     project.stage = Stage.ASSETS
-    await generate_assets(project.id, project.scenes, project.voice_id, project.visual_mode)
+    await generate_assets(
+        project.id, project.scenes, project.voice_id, project.visual_mode, project.shape
+    )
     project.stage = Stage.REVIEW
 
 
@@ -192,6 +212,12 @@ async def _create_assets_and_render(project: Project) -> None:
     video = project.video_path()
     if not video.exists():
         await asyncio.to_thread(
-            compile_video, project.assets(), video, report, project.music_file(), project.title
+            compile_video,
+            project.assets(),
+            video,
+            report,
+            project.music_file(),
+            project.title,
+            project.shape.video_size,
         )
     project.stage = Stage.REVIEW

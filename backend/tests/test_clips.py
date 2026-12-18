@@ -15,7 +15,7 @@ def service(monkeypatch, tmp_path):
     source.write_bytes(b"video")
     calls = []
 
-    def generate(prompt, seed, seconds):
+    def generate(prompt, seed, seconds, size):
         calls.append(seconds)
         outcome = calls_outcomes.pop(0)
         if isinstance(outcome, Exception):

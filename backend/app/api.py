@@ -15,6 +15,7 @@ from app.models import (
     SceneEdit,
     SceneView,
     MusicStyle,
+    Shape,
     StoryboardRequest,
     VideoTitle,
     VisualMode,
@@ -30,6 +31,7 @@ router = APIRouter(prefix="/api")
 class CreateProject(StoryboardRequest):
     voice_id: str
     visual_mode: VisualMode = VisualMode.VIDEO
+    shape: Shape = Shape.LANDSCAPE
     music: MusicStyle = MusicStyle.EPIC
     title: VideoTitle = ""
 
@@ -60,6 +62,7 @@ def to_view(project: Project) -> ProjectView:
         topic=project.request.topic,
         voice_id=project.voice_id,
         visual_mode=project.visual_mode,
+        shape=project.shape,
         music=project.music,
         title=project.title,
         scene_count=project.request.scene_count,
@@ -105,7 +108,12 @@ def list_voices() -> list[Voice]:
 async def create_project(request: CreateProject) -> ProjectView:
     """Start writing the script and creating the assets in the background."""
     project = projects.start_project(
-        request, request.voice_id, request.visual_mode, request.music, request.title
+        request,
+        request.voice_id,
+        request.visual_mode,
+        request.music,
+        request.title,
+        request.shape,
     )
     return to_view(project)
 

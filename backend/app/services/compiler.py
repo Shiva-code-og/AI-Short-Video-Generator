@@ -23,7 +23,6 @@ from app.services.captions import CaptionPainter, TitlePainter, load_captions
 
 logger = logging.getLogger(__name__)
 
-SIZE = (1280, 720)
 FPS = 24
 TRANSITION_SECONDS = 0.5
 ZOOM = 0.08  # how much closer the camera gets during a scene
@@ -64,6 +63,7 @@ def compile_video(
     on_progress: Callable[[int], None] = lambda percent: None,
     music: Path | None = None,
     title: str = "",
+    size: tuple[int, int] = (1280, 720),
 ) -> None:
     """Render the scenes in order. Each scene lasts exactly as long as its voiceover.
 
@@ -82,17 +82,20 @@ def compile_video(
             if scene.image.suffix == ".mp4":
                 source = VideoFileClip(str(scene.image), audio=False)
                 opened.append(source)
-                clip = _moving_clip(source, voice.duration, last_frame)
+                clip = _moving_clip(source, voice.duration, last_frame, size)
             else:
-                clip = _scene_clip(scene.image, voice.duration, index % 2 == 0, last_frame)
+                clip = _scene_clip(
+                    scene.image, voice.duration, index % 2 == 0, last_frame, size
+                )
             # Taken before captions are added, so old captions do not show in the transition.
             last_frame = clip.get_frame(clip.duration)
-            painter = CaptionPainter(load_captions(scene.captions), SIZE)
+            characters = 38 if size[0] >= size[1] else 20
+            painter = CaptionPainter(load_captions(scene.captions, characters), size)
             clips.append(_with_painter(clip, painter).with_audio(voice))
 
         video = concatenate_videoclips(clips)
         if title:
-            video = _with_painter(video, TitlePainter(title, SIZE, TITLE_SECONDS))
+            video = _with_painter(video, TitlePainter(title, size, TITLE_SECONDS))
         video = _with_sound(video, [clip.duration for clip in clips], music, opened)
         video = video.with_effects([vfx.FadeOut(TRANSITION_SECONDS)])
         video.write_videofile(
@@ -161,10 +164,13 @@ def _whoosh() -> AudioArrayClip:
 
 
 def _moving_clip(
-    source: VideoFileClip, duration: float, previous_frame: np.ndarray | None
+    source: VideoFileClip,
+    duration: float,
+    previous_frame: np.ndarray | None,
+    size: tuple[int, int],
 ) -> VideoClip:
     """A generated clip, fitted to the screen and slowed or sped up to last `duration`."""
-    width, height = SIZE
+    width, height = size
     scale = max(width / source.w, height / source.h)
     fitted = source.resized(scale).cropped(
         x_center=source.w * scale / 2, y_center=source.h * scale / 2, width=width, height=height
@@ -184,12 +190,16 @@ def _moving_clip(
 
 
 def _scene_clip(
-    image_path: Path, duration: float, zoom_in: bool, previous_frame: np.ndarray | None
+    image_path: Path,
+    duration: float,
+    zoom_in: bool,
+    previous_frame: np.ndarray | None,
+    size: tuple[int, int],
 ) -> VideoClip:
     """A slow zoom over one image, blending in from the previous scene's last frame."""
     with Image.open(image_path) as image:
-        picture = ImageOps.fit(image.convert("RGB"), SIZE, Image.Resampling.LANCZOS)
-    width, height = SIZE
+        picture = ImageOps.fit(image.convert("RGB"), size, Image.Resampling.LANCZOS)
+    width, height = size
     transition = min(TRANSITION_SECONDS, duration / 2)
 
     def frame_at(time: float) -> np.ndarray:
@@ -197,7 +207,7 @@ def _scene_clip(
         zoom = ZOOM * (progress if zoom_in else 1 - progress)
         # Zoom towards the bottom right, so the image service's credit there stays visible.
         visible_area = (width * zoom, height * zoom, width, height)
-        frame = np.asarray(picture.resize(SIZE, Image.Resampling.BICUBIC, box=visible_area))
+        frame = np.asarray(picture.resize(size, Image.Resampling.BICUBIC, box=visible_area))
 
         if previous_frame is not None and time < transition:
             amount = time / transition
