@@ -10,7 +10,7 @@ The app writes the script, makes a short AI video clip (or picture) for each sce
 
 ## Demo video
 
-Click the picture to watch the full walkthrough (1 min 26 s): entering a topic, editing the storyboard, making the pictures and voices, and playing the final MP4. Waiting time is cut and marked on screen.
+Click the picture to watch the full walkthrough (1 min 35 s): choosing the options, the storyboard Gemini writes, bringing in clips from Google Veo, rendering with captions and music, and playing the final MP4. Waiting time is cut and marked on screen.
 
 [![Watch the demo video](frontend/public/demo/demo.jpg)](https://ai-short-video-generator-ashy.vercel.app/demo/demo.mp4)
 
@@ -18,11 +18,11 @@ You can also [download it from this repository](https://github.com/Shiva-code-og
 
 ## Sample videos
 
-Made with this app. Click a picture to watch.
+Made with this app. The footage comes from Google Veo (through Google Flow); the script, voice, captions, music and editing come from this app. Click a picture to watch.
 
-| Why is the Sun hot? | Messi or Ronaldo? | India wins the World Cup |
-|---|---|---|
-| [![Why is the Sun hot?](frontend/public/gallery/why-is-the-sun-hot.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/why-is-the-sun-hot.mp4) | [![Messi or Ronaldo?](frontend/public/gallery/messi-or-ronaldo.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/messi-or-ronaldo.mp4) | [![India wins the World Cup](frontend/public/gallery/india-wins-the-world-cup.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/india-wins-the-world-cup.mp4) |
+| Chandrayaan-3 | Why is the Sun hot? | Messi or Ronaldo? | India wins the World Cup |
+|---|---|---|---|
+| [![Chandrayaan-3](frontend/public/gallery/chandrayaan-3.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/chandrayaan-3.mp4) | [![Why is the Sun hot?](frontend/public/gallery/why-is-the-sun-hot.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/why-is-the-sun-hot.mp4) | [![Messi or Ronaldo?](frontend/public/gallery/messi-or-ronaldo.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/messi-or-ronaldo.mp4) | [![India wins the World Cup](frontend/public/gallery/india-wins-the-world-cup.jpg)](https://ai-short-video-generator-ashy.vercel.app/gallery/india-wins-the-world-cup.mp4) |
 
 ## How to use it
 
