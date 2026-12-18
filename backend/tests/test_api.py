@@ -17,7 +17,9 @@ NEW_PROJECT = {"topic": "Why cats purr?", "scene_count": 3, "voice_id": VOICES[0
 
 def storyboard(request):
     return [
-        Scene(scene_number=n, narration=f"Line {n}", visual_prompt=f"Picture {n}")
+        Scene(
+            scene_number=n, narration=f"Line {n}", visual_prompt=f"Picture {n}", image_seed=n
+        )
         for n in range(1, request.scene_count + 1)
     ]
 
@@ -27,7 +29,7 @@ async def save_voice(narration, voice_id, audio, captions):
 
 
 async def save_image(prompt, seed, destination):
-    destination.write_bytes(prompt.encode())
+    destination.write_bytes(f"{prompt} #{seed}".encode())
 
 
 def save_video(scenes, destination, on_progress):
@@ -70,7 +72,7 @@ def test_full_flow_from_topic_to_download(client):
     assert project["error"] is None
     assert project["video_url"] is None
     assert [s["scene_number"] for s in project["scenes"]] == [1, 2, 3]
-    assert client.get(project["scenes"][0]["image_url"]).content == b"Picture 1"
+    assert client.get(project["scenes"][0]["image_url"]).content == b"Picture 1 #1"
 
     assert client.post(f"{url}/render").status_code == 202
     project = wait_until_idle(client, project["id"])
@@ -176,3 +178,65 @@ def test_unknown_project_and_scene_are_not_found(client):
     assert client.patch(f"{url}/scenes/0", json={"narration": "x"}).status_code == 404
     assert client.patch(f"{url}/scenes/1", json={"narration": " "}).status_code == 422
     assert client.get(f"{url}/video").status_code == 404
+
+
+def test_another_picture_keeps_the_earlier_ones_to_choose_from(client):
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    first = project["scenes"][1]
+
+    started = client.post(f"{url}/scenes/2/new-picture")
+    assert started.status_code == 202
+    assert (started.json()["stage"], started.json()["busy"]) == ("assets", True)
+    project = wait_until_idle(client, project["id"])
+    second = project["scenes"][1]
+    assert second["image_url"] != first["image_url"]
+    assert second["narration"] == first["narration"]
+    assert [o["seed"] for o in second["picture_options"]] == [2, second["image_seed"]]
+    assert client.get(second["image_url"]).content == f"Picture 2 #{second['image_seed']}".encode()
+    assert project["scenes"][0]["picture_options"] == [
+        {"seed": 1, "url": project["scenes"][0]["image_url"]}
+    ]
+
+    chosen = client.patch(f"{url}/scenes/2", json={"image_seed": 2}).json()["scenes"][1]
+    assert chosen["image_url"] == first["image_url"]
+    assert not client.get(url).json()["busy"]
+
+    client.post(f"{url}/render")
+    assert wait_until_idle(client, project["id"])["video_url"]
+
+
+def test_new_visual_prompt_clears_old_picture_choices(client):
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    client.post(f"{url}/scenes/1/new-picture")
+    wait_until_idle(client, project["id"])
+
+    client.patch(f"{url}/scenes/1", json={"visual_prompt": "A new picture"})
+    project = wait_until_idle(client, project["id"])
+    assert project["scenes"][0]["picture_options"] == []
+    client.post(f"{url}/assets")
+    project = wait_until_idle(client, project["id"])
+    assert len(project["scenes"][0]["picture_options"]) == 1
+
+
+def test_no_new_picture_while_rendering_or_for_unknown_scenes(client, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+
+    def slow(*args):
+        started.set()
+        release.wait(5)
+        save_video(*args)
+
+    monkeypatch.setattr(projects, "compile_video", slow)
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    assert client.post(f"{url}/scenes/9/new-picture").status_code == 404
+    assert client.patch(f"{url}/scenes/1", json={"image_seed": -1}).status_code == 422
+    client.post(f"{url}/render")
+    assert started.wait(5)
+    try:
+        assert client.post(f"{url}/scenes/1/new-picture").status_code == 409
+    finally:
+        release.set()
+    wait_until_idle(client, project["id"])

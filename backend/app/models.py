@@ -14,10 +14,17 @@ class StoryboardRequest(BaseModel):
     scene_count: int = Field(ge=3, le=5)
 
 
-class Scene(BaseModel):
+class GeneratedScene(BaseModel):
+    """A scene exactly as Gemini writes it."""
+
     scene_number: int
     narration: SceneText
     visual_prompt: SceneText
+
+
+class Scene(GeneratedScene):
+    # The image model's starting number. A new seed gives a new picture for the same prompt.
+    image_seed: int
 
 
 class Voice(BaseModel):
@@ -35,6 +42,12 @@ class Stage(StrEnum):
 class SceneEdit(BaseModel):
     narration: SceneText | None = None
     visual_prompt: SceneText | None = None
+    image_seed: int | None = Field(default=None, ge=0)
+
+
+class PictureOption(BaseModel):
+    seed: int
+    url: str
 
 
 class SceneView(Scene):
@@ -42,6 +55,8 @@ class SceneView(Scene):
 
     audio_url: str | None
     image_url: str | None
+    # Every picture made so far for this visual prompt, so the user can pick the best one.
+    picture_options: list[PictureOption]
 
 
 class ProjectView(BaseModel):

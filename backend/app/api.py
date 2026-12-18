@@ -9,7 +9,14 @@ from fastapi.responses import FileResponse
 from pydantic import field_validator
 
 from app.config import settings
-from app.models import ProjectView, SceneEdit, SceneView, StoryboardRequest, Voice
+from app.models import (
+    PictureOption,
+    ProjectView,
+    SceneEdit,
+    SceneView,
+    StoryboardRequest,
+    Voice,
+)
 from app.services import projects
 from app.services.projects import Project, ProjectBusyError
 from app.services.voiceover import VOICES
@@ -56,6 +63,10 @@ def to_view(project: Project) -> ProjectView:
                 **scene.model_dump(),
                 audio_url=media_url(files.audio),
                 image_url=media_url(files.image),
+                picture_options=[
+                    PictureOption(seed=seed, url=media_url(path))
+                    for seed, path in project.picture_options(scene)
+                ],
             )
             for scene, files in zip(project.scenes, project.assets())
         ],
@@ -100,6 +111,18 @@ async def edit_scene(
         raise HTTPException(404, "This scene was not found.")
     try:
         projects.edit_scene(project, scene_number, edit)
+    except ProjectBusyError as error:
+        raise HTTPException(409, str(error)) from error
+    return to_view(project)
+
+
+@router.post("/projects/{project_id}/scenes/{scene_number}/new-picture", status_code=202)
+async def new_picture(scene_number: int, project: Project = Depends(get_project)) -> ProjectView:
+    """Make another picture for the scene. Earlier pictures stay available to choose."""
+    if not 1 <= scene_number <= len(project.scenes):
+        raise HTTPException(404, "This scene was not found.")
+    try:
+        projects.new_picture(project, scene_number)
     except ProjectBusyError as error:
         raise HTTPException(409, str(error)) from error
     return to_view(project)

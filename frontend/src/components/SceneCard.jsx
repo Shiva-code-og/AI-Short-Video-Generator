@@ -31,7 +31,35 @@ function EditableText({ id, label, value, rows, disabled, onSave }) {
   )
 }
 
-export default function SceneCard({ scene, creating, locked, onSave }) {
+/** Every picture made for this prompt. Click one to use it in the video. */
+function PictureChoices({ scene, locked, onChoose }) {
+  if (scene.picture_options.length < 2) return null
+  return (
+    <fieldset className="mt-3">
+      <legend className="mb-1.5 text-sm text-soft">Pictures so far: choose one</legend>
+      <div className="flex flex-wrap gap-2">
+        {scene.picture_options.map((option, index) => {
+          const chosen = option.seed === scene.image_seed
+          return (
+            <button
+              key={option.seed}
+              type="button"
+              disabled={locked || chosen}
+              aria-pressed={chosen}
+              aria-label={`Use picture ${index + 1}`}
+              onClick={() => onChoose(option.seed)}
+              className={`w-20 overflow-hidden rounded-md border-2 disabled:cursor-default ${chosen ? 'border-lamp' : 'border-transparent opacity-70 hover:opacity-100'}`}
+            >
+              <img src={option.url} alt="" className="aspect-video w-full object-cover" />
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+export default function SceneCard({ scene, creating, locked, onSave, onNewPicture }) {
   const number = scene.scene_number
 
   return (
@@ -54,6 +82,19 @@ export default function SceneCard({ scene, creating, locked, onSave }) {
             {creating ? 'Waiting for picture' : 'New picture needed'}
           </div>
         )}
+        <button
+          type="button"
+          onClick={onNewPicture}
+          disabled={locked || !scene.image_url}
+          className="mt-3 text-sm font-semibold text-lamp underline-offset-4 hover:underline disabled:text-soft disabled:no-underline"
+        >
+          Try another picture
+        </button>
+        <PictureChoices
+          scene={scene}
+          locked={locked}
+          onChoose={(seed) => onSave({ image_seed: seed })}
+        />
         {scene.audio_url ? (
           <audio
             controls

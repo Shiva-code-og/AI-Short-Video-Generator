@@ -90,6 +90,7 @@ export function useProject() {
     requestError,
     create,
     saveScene,
+    newPicture: (number) => afterSaving((projectId) => api.newPicture(projectId, number)),
     updateAssets: () => afterSaving(api.createAssets),
     render: () => afterSaving(api.renderVideo),
   }

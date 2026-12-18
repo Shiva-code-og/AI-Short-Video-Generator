@@ -5,6 +5,7 @@ Projects are kept in memory, so they are forgotten when the server restarts.
 
 import asyncio
 import logging
+import random
 import uuid
 from collections.abc import Coroutine
 from dataclasses import dataclass, field
@@ -12,7 +13,14 @@ from pathlib import Path
 
 from app.config import settings
 from app.models import Scene, SceneEdit, Stage, StoryboardRequest
-from app.services.assets import AssetError, SceneAssets, generate_assets, plan_assets, short_hash
+from app.services.assets import (
+    AssetError,
+    SceneAssets,
+    generate_assets,
+    image_path,
+    plan_assets,
+    short_hash,
+)
 from app.services.compiler import VideoError, compile_video
 from app.services.storyboard import StoryboardError, generate_storyboard
 
@@ -32,6 +40,8 @@ class Project:
     error: str | None = None
     render_percent: int = 0
     scenes: list[Scene] = field(default_factory=list)
+    # Every seed tried for each scene, in order, so earlier pictures can be chosen again.
+    seeds_tried: dict[int, list[int]] = field(default_factory=dict)
     task: asyncio.Task | None = None
 
     @property
@@ -40,6 +50,12 @@ class Project:
 
     def assets(self) -> list[SceneAssets]:
         return [plan_assets(self.id, scene, self.voice_id) for scene in self.scenes]
+
+    def picture_options(self, scene: Scene) -> list[tuple[int, Path]]:
+        """Pictures already made for the scene's current visual prompt."""
+        seeds = self.seeds_tried.get(scene.scene_number, [scene.image_seed])
+        paths = [(seed, image_path(self.id, scene, seed)) for seed in seeds]
+        return [(seed, path) for seed, path in paths if path.exists()]
 
     def video_path(self) -> Path:
         """Named after the files it is made from, so an edited project needs a new video."""
@@ -64,7 +80,7 @@ def start_project(request: StoryboardRequest, voice_id: str) -> Project:
 def start_assets(project: Project) -> None:
     """Create files for edited scenes, or continue after an error."""
     _check_can_start(project)
-    _start(project, _create_assets(project))
+    _start_assets(project)
 
 
 def start_render(project: Project) -> None:
@@ -73,12 +89,35 @@ def start_render(project: Project) -> None:
 
 
 def edit_scene(project: Project, scene_number: int, edit: SceneEdit) -> None:
-    if project.busy and project.stage is Stage.RENDER:
-        raise ProjectBusyError("The video is rendering. Wait for it to finish before editing.")
+    _check_not_rendering(project)
     index = scene_number - 1
     project.scenes[index] = project.scenes[index].model_copy(
         update=edit.model_dump(exclude_none=True)
     )
+    _remember_seed(project, project.scenes[index])
+
+
+def new_picture(project: Project, scene_number: int) -> None:
+    """Make another picture from the same visual prompt, keeping the earlier ones."""
+    _check_not_rendering(project)
+    index = scene_number - 1
+    seed = random.randrange(1_000, 1_000_000)
+    project.scenes[index] = project.scenes[index].model_copy(update={"image_seed": seed})
+    _remember_seed(project, project.scenes[index])
+    # If files are already being made, the running job picks up the change by itself.
+    if not project.busy:
+        _start_assets(project)
+
+
+def _remember_seed(project: Project, scene: Scene) -> None:
+    seeds = project.seeds_tried.setdefault(scene.scene_number, [scene.scene_number])
+    if scene.image_seed not in seeds:
+        seeds.append(scene.image_seed)
+
+
+def _check_not_rendering(project: Project) -> None:
+    if project.busy and project.stage is Stage.RENDER:
+        raise ProjectBusyError("The video is rendering. Wait for it to finish before editing.")
 
 
 def _check_can_start(project: Project) -> None:
@@ -86,6 +125,12 @@ def _check_can_start(project: Project) -> None:
         raise ProjectBusyError("This project is still working. Wait for it to finish.")
     if not project.scenes:
         raise ProjectBusyError("This project has no storyboard. Start a new one.")
+
+
+def _start_assets(project: Project) -> None:
+    # Set the stage now, so the reply to this request already shows the work as started.
+    project.stage = Stage.ASSETS
+    _start(project, _create_assets(project))
 
 
 def _start(project: Project, steps: Coroutine) -> None:

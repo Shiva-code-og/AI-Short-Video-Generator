@@ -55,6 +55,7 @@ def test_returns_scenes_from_the_first_model():
     client = FakeClient(reply())
     scenes = generate_storyboard(REQUEST, client)
     assert [s.scene_number for s in scenes] == [1, 2, 3]
+    assert [s.image_seed for s in scenes] == [1, 2, 3]
     assert client.models_asked == ["first"]
 
 

@@ -34,6 +34,11 @@ def short_hash(*parts: str) -> str:
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()[:12]
 
 
+def image_path(project_id: str, scene: Scene, seed: int) -> Path:
+    name = f"scene_{scene.scene_number}_{short_hash(scene.visual_prompt, str(seed))}.jpg"
+    return settings.visuals_dir / project_id / name
+
+
 def plan_assets(project_id: str, scene: Scene, voice_id: str) -> SceneAssets:
     """Decide the file names for a scene.
 
@@ -42,11 +47,10 @@ def plan_assets(project_id: str, scene: Scene, voice_id: str) -> SceneAssets:
     """
     name = f"scene_{scene.scene_number}"
     audio_hash = short_hash(voice_id, scene.narration)
-    image_hash = short_hash(scene.visual_prompt)
     return SceneAssets(
         scene_number=scene.scene_number,
         audio=settings.audio_dir / project_id / f"{name}_{audio_hash}.mp3",
-        image=settings.visuals_dir / project_id / f"{name}_{image_hash}.jpg",
+        image=image_path(project_id, scene, scene.image_seed),
     )
 
 
@@ -79,7 +83,7 @@ async def generate_assets(
             path = plan_assets(project_id, scene, voice_id).image
             if not path.exists():
                 try:
-                    await create_image(scene.visual_prompt, scene.scene_number, path)
+                    await create_image(scene.visual_prompt, scene.image_seed, path)
                 except VisualError as error:
                     raise AssetError(f"Scene {scene.scene_number}: {error}") from error
 

@@ -9,7 +9,13 @@ function estimateSeconds(scenes) {
   return Math.round(words / WORDS_PER_SECOND)
 }
 
-export default function Storyboard({ project, onSaveScene, onUpdateAssets, onRender }) {
+export default function Storyboard({
+  project,
+  onSaveScene,
+  onNewPicture,
+  onUpdateAssets,
+  onRender,
+}) {
   const { scenes, busy, stage } = project
   const creating = busy && stage === 'assets'
   const locked = busy && stage === 'render'
@@ -31,7 +37,7 @@ export default function Storyboard({ project, onSaveScene, onUpdateAssets, onRen
       <p className="max-w-prose text-soft">
         {creating
           ? 'Free pictures arrive one at a time and can take a minute or more each. You can edit the scenes while you wait.'
-          : 'Edit any text below. It saves when you click away, and only the parts you changed are made again.'}
+          : 'Edit any text below. It saves when you click away, and only the parts you changed are made again. Not happy with a picture? Try another one.'}
       </p>
 
       <ul className="space-y-4">
@@ -42,6 +48,7 @@ export default function Storyboard({ project, onSaveScene, onUpdateAssets, onRen
             creating={creating}
             locked={locked}
             onSave={(changes) => onSaveScene(scene.scene_number, changes)}
+            onNewPicture={() => onNewPicture(scene.scene_number)}
           />
         ))}
       </ul>

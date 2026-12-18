@@ -8,7 +8,7 @@ from google.genai import errors, types
 from pydantic import TypeAdapter, ValidationError
 
 from app.config import settings
-from app.models import Scene, StoryboardRequest
+from app.models import GeneratedScene, Scene, StoryboardRequest
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ BUSY_RETRY = types.HttpRetryOptions(
 )
 KEY_ERROR_CODES = {400, 401, 403}
 
-SCENE_LIST = TypeAdapter(list[Scene])
+SCENE_LIST = TypeAdapter(list[GeneratedScene])
 
 SYSTEM_INSTRUCTION = """\
 You write storyboards for short narrated videos.
@@ -88,7 +88,7 @@ def parse_scenes(text: str | None, scene_count: int) -> list[Scene]:
 
     # The list order is the story order, so number the scenes from it.
     return [
-        scene.model_copy(update={"scene_number": number})
+        Scene(**scene.model_dump() | {"scene_number": number, "image_seed": number})
         for number, scene in enumerate(scenes, start=1)
     ]
 
@@ -113,7 +113,7 @@ def generate_storyboard(
     config = types.GenerateContentConfig(
         system_instruction=SYSTEM_INSTRUCTION,
         response_mime_type="application/json",
-        response_schema=list[Scene],
+        response_schema=list[GeneratedScene],
     )
 
     got_unusable_reply = False

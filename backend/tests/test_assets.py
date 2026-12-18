@@ -11,7 +11,8 @@ from app.services.voiceover import VOICES, VoiceoverError
 
 VOICE = VOICES[0].id
 SCENES = [
-    Scene(scene_number=n, narration=f"Line {n}", visual_prompt=f"Picture {n}") for n in (1, 2, 3)
+    Scene(scene_number=n, narration=f"Line {n}", visual_prompt=f"Picture {n}", image_seed=n)
+    for n in (1, 2, 3)
 ]
 
 
@@ -94,3 +95,11 @@ def test_voiceover_failure_names_the_scene(made, monkeypatch):
     monkeypatch.setattr(assets, "create_voiceover", fails)
     with pytest.raises(AssetError, match="Scene 1: no reply"):
         run()
+
+
+def test_a_new_seed_makes_a_new_picture_and_keeps_the_old_one(made):
+    first = run()[0].image
+    made.clear()
+    second = run([SCENES[0].model_copy(update={"image_seed": 99}), *SCENES[1:]])[0].image
+    assert made == ["Picture 1"]
+    assert first != second and first.exists() and second.exists()

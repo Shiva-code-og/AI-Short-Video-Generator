@@ -37,6 +37,8 @@ export const getProject = (id) => request(`/projects/${id}`)
 export const createProject = (body) => request('/projects', { method: 'POST', body })
 export const editScene = (id, number, body) =>
   request(`/projects/${id}/scenes/${number}`, { method: 'PATCH', body })
+export const newPicture = (id, number) =>
+  request(`/projects/${id}/scenes/${number}/new-picture`, { method: 'POST' })
 export const createAssets = (id) => request(`/projects/${id}/assets`, { method: 'POST' })
 export const renderVideo = (id) => request(`/projects/${id}/render`, { method: 'POST' })
 export const downloadUrl = (id) => `/api/projects/${id}/video`
