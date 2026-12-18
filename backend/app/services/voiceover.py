@@ -11,6 +11,8 @@ from app.models import Voice
 from app.services.captions import SpokenWord, plan_captions, save_captions
 
 TIMEOUT_SECONDS = 60
+ATTEMPTS = 3
+RETRY_DELAY_SECONDS = 2
 TICKS_PER_SECOND = 10_000_000  # edge-tts measures time in units of 100 nanoseconds
 
 VOICES = (
@@ -34,11 +36,21 @@ async def create_voiceover(narration: str, voice_id: str, audio: Path, captions:
     # Save under a temporary name so a half-finished file is never used.
     partial = audio.with_suffix(".part")
     try:
-        words = await asyncio.wait_for(_speak(narration, voice_id, partial), TIMEOUT_SECONDS)
+        # The service sometimes fails once and then works, so try a few times.
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                words = await asyncio.wait_for(
+                    _speak(narration, voice_id, partial), TIMEOUT_SECONDS
+                )
+                break
+            except (EdgeTTSException, aiohttp.ClientError, asyncio.TimeoutError) as error:
+                if attempt == ATTEMPTS:
+                    raise VoiceoverError(
+                        "The voiceover service did not respond. Please try again."
+                    ) from error
+                await asyncio.sleep(RETRY_DELAY_SECONDS)
         save_captions(plan_captions(narration, words), captions)
         partial.replace(audio)
-    except (EdgeTTSException, aiohttp.ClientError, asyncio.TimeoutError) as error:
-        raise VoiceoverError("The voiceover service did not respond. Please try again.") from error
     finally:
         partial.unlink(missing_ok=True)
 

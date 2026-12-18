@@ -42,6 +42,7 @@ def test_saves_the_mp3_and_timed_captions(monkeypatch, tmp_path):
 )
 def test_failure_is_clear_and_leaves_no_file(monkeypatch, tmp_path, error):
     fake_edge_tts(monkeypatch, error)
+    monkeypatch.setattr(voiceover, "RETRY_DELAY_SECONDS", 0)
     with pytest.raises(VoiceoverError, match="did not respond"):
         create(tmp_path)
     assert list(tmp_path.iterdir()) == []
@@ -50,3 +51,24 @@ def test_failure_is_clear_and_leaves_no_file(monkeypatch, tmp_path, error):
 def test_unknown_voice_is_rejected(tmp_path):
     with pytest.raises(VoiceoverError, match="listed"):
         create(tmp_path, "made-up-voice")
+
+
+def test_a_brief_failure_is_tried_again(monkeypatch, tmp_path):
+    attempts = []
+
+    class FlakyCommunicate:
+        def __init__(self, text, voice, boundary):
+            pass
+
+        async def stream(self):
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise NoAudioReceived("hiccup")
+            yield {"type": "audio", "data": b"audio"}
+            yield {"type": "WordBoundary", "text": "Hello", "offset": 0}
+
+    monkeypatch.setattr(voiceover.edge_tts, "Communicate", FlakyCommunicate)
+    monkeypatch.setattr(voiceover, "RETRY_DELAY_SECONDS", 0)
+    create(tmp_path)
+    assert len(attempts) == 2
+    assert (tmp_path / "scene.mp3").read_bytes() == b"audio"
