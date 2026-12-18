@@ -76,7 +76,10 @@ def plan_assets(
 
 
 def _visual_path(project_id: str, scene: Scene, mode: VisualMode, shape: Shape) -> Path:
-    """In video mode, use the clip, or a picture made instead when no clip could be made."""
+    """The uploaded clip if there is one. In video mode, the generated clip, or a picture
+    made instead when no clip could be made."""
+    if scene.uploaded_clip:
+        return settings.visuals_dir / project_id / scene.uploaded_clip
     path = image_path(project_id, scene, scene.image_seed, mode, shape)
     if mode.is_video and not path.exists():
         fallback = image_path(project_id, scene, scene.image_seed, VisualMode.IMAGES, shape)

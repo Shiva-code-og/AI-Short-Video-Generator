@@ -1,11 +1,14 @@
 """The web API used by the React app."""
 
+import asyncio
+import hashlib
 import re
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from moviepy import VideoFileClip
 from pydantic import field_validator
 
 from app.config import settings
@@ -24,6 +27,8 @@ from app.models import (
 from app.services import projects
 from app.services.projects import Project, ProjectBusyError
 from app.services.voiceover import VOICES
+
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
 router = APIRouter(prefix="/api")
 
@@ -146,6 +151,54 @@ async def new_picture(scene_number: int, project: Project = Depends(get_project)
     except ProjectBusyError as error:
         raise HTTPException(409, str(error)) from error
     return to_view(project)
+
+
+@router.post("/projects/{project_id}/scenes/{scene_number}/clip")
+async def upload_clip(
+    scene_number: int, file: UploadFile, project: Project = Depends(get_project)
+) -> ProjectView:
+    """Use your own clip for a scene, such as one made in Google Flow."""
+    if not 1 <= scene_number <= len(project.scenes):
+        raise HTTPException(404, "This scene was not found.")
+    if not (file.filename or "").lower().endswith(".mp4"):
+        raise HTTPException(422, "Please upload an MP4 video.")
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(422, "Please upload a video under 200 MB.")
+
+    folder = settings.visuals_dir / project.id
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"scene_{scene_number}_upload_{hashlib.sha256(content).hexdigest()[:12]}.mp4"
+    path = folder / name
+    path.write_bytes(content)
+    if not await asyncio.to_thread(_is_playable_video, path):
+        path.unlink(missing_ok=True)
+        raise HTTPException(422, "This file could not be read as a video.")
+    try:
+        projects.use_uploaded_clip(project, scene_number, name)
+    except ProjectBusyError as error:
+        raise HTTPException(409, str(error)) from error
+    return to_view(project)
+
+
+@router.delete("/projects/{project_id}/scenes/{scene_number}/clip")
+async def remove_clip(scene_number: int, project: Project = Depends(get_project)) -> ProjectView:
+    """Go back to the generated clip or picture."""
+    if not 1 <= scene_number <= len(project.scenes):
+        raise HTTPException(404, "This scene was not found.")
+    try:
+        projects.use_uploaded_clip(project, scene_number, None)
+    except ProjectBusyError as error:
+        raise HTTPException(409, str(error)) from error
+    return to_view(project)
+
+
+def _is_playable_video(path: Path) -> bool:
+    try:
+        with VideoFileClip(str(path)) as clip:
+            return clip.duration > 0.5 and clip.get_frame(0) is not None
+    except (OSError, ValueError, KeyError, IndexError):
+        return False
 
 
 @router.post("/projects/{project_id}/assets", status_code=202)

@@ -14,7 +14,7 @@ from moviepy import (
     concatenate_videoclips,
     vfx,
 )
-from moviepy.audio.AudioClip import AudioArrayClip
+from moviepy.audio.AudioClip import AudioArrayClip, AudioClip
 from PIL import Image, ImageOps
 from proglog import ProgressBarLogger
 
@@ -37,6 +37,9 @@ MUSIC_VOLUME = 0.16
 WHOOSH_VOLUME = 0.35
 WHOOSH_SECONDS = 0.7
 TITLE_SECONDS = 3.0
+# Sound that comes with a clip, such as from Google Veo, plays quietly under the voice.
+CLIP_SOUND_VOLUME = 0.3
+PICTURE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 AUDIO_FPS = 44_100
 
 
@@ -79,10 +82,14 @@ def compile_video(
         for index, scene in enumerate(scenes):
             voice = AudioFileClip(str(scene.audio))
             opened.append(voice)
-            if scene.image.suffix == ".mp4":
-                source = VideoFileClip(str(scene.image), audio=False)
+            sound = voice
+            if scene.image.suffix.lower() not in PICTURE_SUFFIXES:
+                source = VideoFileClip(str(scene.image))
                 opened.append(source)
-                clip = _moving_clip(source, voice.duration, last_frame, size)
+                clip, clip_sound = _moving_clip(source, voice.duration, last_frame, size)
+                if clip_sound is not None:
+                    quiet = clip_sound.with_effects([afx.MultiplyVolume(CLIP_SOUND_VOLUME)])
+                    sound = CompositeAudioClip([voice, quiet]).with_duration(voice.duration)
             else:
                 clip = _scene_clip(
                     scene.image, voice.duration, index % 2 == 0, last_frame, size
@@ -91,7 +98,7 @@ def compile_video(
             last_frame = clip.get_frame(clip.duration)
             characters = 38 if size[0] >= size[1] else 20
             painter = CaptionPainter(load_captions(scene.captions, characters), size)
-            clips.append(_with_painter(clip, painter).with_audio(voice))
+            clips.append(_with_painter(clip, painter).with_audio(sound))
 
         video = concatenate_videoclips(clips)
         if title:
@@ -168,14 +175,23 @@ def _moving_clip(
     duration: float,
     previous_frame: np.ndarray | None,
     size: tuple[int, int],
-) -> VideoClip:
-    """A generated clip, fitted to the screen and slowed or sped up to last `duration`."""
+) -> tuple[VideoClip, AudioClip | None]:
+    """A clip fitted to the screen and lasting exactly `duration`, plus its own sound if any.
+
+    A clip long enough is trimmed, keeping its natural speed and sound. A shorter one is
+    slowed down to fit, and its sound is left out because slowing it would distort it.
+    """
     width, height = size
     scale = max(width / source.w, height / source.h)
     fitted = source.resized(scale).cropped(
         x_center=source.w * scale / 2, y_center=source.h * scale / 2, width=width, height=height
     )
-    timed = fitted.with_effects([vfx.MultiplySpeed(final_duration=duration)])
+    if source.duration >= duration:
+        timed = fitted.subclipped(0, duration)
+        sound = timed.audio
+    else:
+        timed = fitted.without_audio().with_effects([vfx.MultiplySpeed(final_duration=duration)])
+        sound = None
     transition = min(TRANSITION_SECONDS, duration / 2)
     last_time = duration - 1 / FPS
 
@@ -186,7 +202,7 @@ def _moving_clip(
             frame = (previous_frame * (1 - amount) + frame * amount).astype(np.uint8)
         return frame
 
-    return VideoClip(frame_at, duration=duration)
+    return VideoClip(frame_at, duration=duration), sound
 
 
 def _scene_clip(

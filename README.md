@@ -55,6 +55,7 @@ flowchart LR
 ## Features
 
 - **Real motion for free:** each scene can be a short AI video clip. In **best** mode, a picture is brought to life by Wan 2.2; in **fast** mode, LTX-Video makes the clip straight from the text. Both run on Hugging Face's free GPUs, and each clip is fitted to the exact length of its voiceover.
+- **Bring your own clips:** for top quality, copy a scene's prompt into Google Flow (Veo, free daily credits), then upload the clip. The app trims it to the voice and keeps its sound effects quietly underneath.
 - **Landscape or vertical:** 16:9 for YouTube, or 9:16 for Reels, Shorts and TikTok.
 - **Editable storyboard:** change any scene, even while pictures are still loading. Only the changed parts are made again.
 - **Try another clip or picture:** not happy with one? Get a new version from the same description. Every version is kept, so you can click back to the best one.

@@ -48,8 +48,17 @@ export default function App() {
   const [startupError, setStartupError] = useState(null)
   const [waking, setWaking] = useState(false)
   const status = useRef(null)
-  const { project, requestError, create, saveScene, newPicture, updateAssets, render } =
-    useProject()
+  const {
+    project,
+    requestError,
+    create,
+    saveScene,
+    newPicture,
+    uploadClip,
+    removeClip,
+    updateAssets,
+    render,
+  } = useProject()
 
   useEffect(() => {
     // A free server sleeps when nobody uses it, so explain a slow first reply.
@@ -126,6 +135,8 @@ export default function App() {
                     project={project}
                     onSaveScene={saveScene}
                     onNewPicture={newPicture}
+                    onUploadClip={uploadClip}
+                    onRemoveClip={removeClip}
                     onUpdateAssets={() => showStatus(updateAssets)}
                     onRender={() => showStatus(render)}
                   />

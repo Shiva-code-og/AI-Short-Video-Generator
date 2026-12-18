@@ -13,6 +13,8 @@ export default function Storyboard({
   project,
   onSaveScene,
   onNewPicture,
+  onUploadClip,
+  onRemoveClip,
   onUpdateAssets,
   onRender,
 }) {
@@ -55,6 +57,8 @@ export default function Storyboard({
             locked={locked}
             onSave={(changes) => onSaveScene(scene.scene_number, changes)}
             onNewPicture={() => onNewPicture(scene.scene_number)}
+            onUploadClip={(file) => onUploadClip(scene.scene_number, file)}
+            onRemoveClip={() => onRemoveClip(scene.scene_number)}
           />
         ))}
       </ul>

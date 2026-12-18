@@ -135,6 +135,15 @@ def edit_scene(project: Project, scene_number: int, edit: SceneEdit) -> None:
     _remember_seed(project, project.scenes[index])
 
 
+def use_uploaded_clip(project: Project, scene_number: int, file_name: str | None) -> None:
+    """Use an uploaded clip for the scene, or go back to the generated one with None."""
+    _check_not_rendering(project)
+    index = scene_number - 1
+    project.scenes[index] = project.scenes[index].model_copy(
+        update={"uploaded_clip": file_name}
+    )
+
+
 def new_picture(project: Project, scene_number: int) -> None:
     """Make another picture from the same visual prompt, keeping the earlier ones."""
     _check_not_rendering(project)

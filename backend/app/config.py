@@ -16,6 +16,7 @@ class Settings:
     gemini_models: tuple[str, ...]
     media_dir: Path
     hf_token: str
+    cors_origins: tuple[str, ...]
 
     @property
     def audio_dir(self) -> Path:
@@ -42,6 +43,9 @@ def load_settings() -> Settings:
         gemini_models=tuple(m.strip() for m in models.split(",") if m.strip()),
         media_dir=Path(os.getenv("MEDIA_DIR") or BACKEND_DIR / "media"),
         hf_token=os.getenv("HF_TOKEN", "").strip(),
+        cors_origins=tuple(
+            origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()
+        ),
     )
 
 

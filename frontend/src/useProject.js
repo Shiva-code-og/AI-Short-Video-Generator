@@ -90,6 +90,8 @@ export function useProject() {
     requestError,
     create,
     saveScene,
+    uploadClip: (number, file) => afterSaving((projectId) => api.uploadClip(projectId, number, file)),
+    removeClip: (number) => afterSaving((projectId) => api.removeClip(projectId, number)),
     newPicture: (number) => afterSaving((projectId) => api.newPicture(projectId, number)),
     updateAssets: () => afterSaving(api.createAssets),
     render: () => afterSaving(api.renderVideo),

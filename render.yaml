@@ -11,3 +11,6 @@ services:
       # Render asks for this value during setup. It is never stored in the repository.
       - key: GEMINI_API_KEY
         sync: false
+      # Lets the website upload clips straight to this server.
+      - key: CORS_ORIGINS
+        value: https://ai-short-video-generator-ashy.vercel.app

@@ -1,3 +1,4 @@
+import subprocess
 import threading
 import time
 
@@ -308,3 +309,44 @@ def test_portrait_shape_is_used_for_the_video(client, monkeypatch):
     client.post(f"/api/projects/{project['id']}/render")
     wait_until_idle(client, project["id"])
     assert sizes == [(720, 1280)]
+
+
+def make_mp4(path, seconds=2):
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c=green:s=320x180:d={seconds}",
+         "-f", "lavfi", "-i", f"sine=duration={seconds}", "-shortest", str(path)],
+        check=True,
+    )
+    return path
+
+
+def test_your_own_clip_replaces_the_scene_and_can_be_removed(client, tmp_path):
+    project = create(client)
+    url = f"/api/projects/{project['id']}"
+    clip = make_mp4(tmp_path / "flow.mp4")
+
+    with clip.open("rb") as file:
+        response = client.post(f"{url}/scenes/2/clip", files={"file": ("flow.mp4", file, "video/mp4")})
+    scene = response.json()["scenes"][1]
+    assert response.status_code == 200
+    assert scene["uploaded_clip"].startswith("scene_2_upload_")
+    assert client.get(scene["image_url"]).content == clip.read_bytes()
+    assert response.json()["video_url"] is None
+
+    scene = client.delete(f"{url}/scenes/2/clip").json()["scenes"][1]
+    assert scene["uploaded_clip"] is None
+    assert client.get(scene["image_url"]).content == b"Picture 2 #2"
+
+
+@pytest.mark.parametrize(
+    "name,content,message",
+    [("notes.txt", b"hello", "MP4"), ("fake.mp4", b"not a video", "could not be read")],
+)
+def test_bad_uploads_are_rejected(client, name, content, message):
+    project = create(client)
+    response = client.post(
+        f"/api/projects/{project['id']}/scenes/1/clip", files={"file": (name, content, "video/mp4")}
+    )
+    assert response.status_code == 422
+    assert message in response.json()["detail"]
+    assert client.get(f"/api/projects/{project['id']}").json()["scenes"][0]["uploaded_clip"] is None

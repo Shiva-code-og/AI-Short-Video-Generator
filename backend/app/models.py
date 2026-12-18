@@ -63,6 +63,9 @@ class GeneratedScene(BaseModel):
 class Scene(GeneratedScene):
     # The image model's starting number. A new seed gives a new picture for the same prompt.
     image_seed: int
+    # A clip the user uploaded for this scene, such as one made in Google Flow. It is used
+    # instead of a generated clip or picture.
+    uploaded_clip: str | None = None
 
 
 class Voice(BaseModel):

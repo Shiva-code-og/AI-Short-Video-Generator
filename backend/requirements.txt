@@ -1,6 +1,7 @@
 # Web API
 fastapi==0.168.1
 uvicorn[standard]==0.58.0
+python-multipart==0.0.36  # lets FastAPI receive uploaded clips
 
 # AI pipeline
 google-genai==3.10.0
